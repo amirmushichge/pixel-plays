@@ -2,25 +2,25 @@
   "trailingSlash": true,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [
         {
           "type": "host",
           "value": "pixel-plays-ruby.vercel.app"
         }
       ],
-      "destination": "https://pixelplays.games/:path*",
+      "destination": "https://pixelplays.games/$1",
       "permanent": true
     },
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [
         {
           "type": "host",
           "value": "www.pixelplays.games"
         }
       ],
-      "destination": "https://pixelplays.games/:path*",
+      "destination": "https://pixelplays.games/$1",
       "permanent": true
     }
   ]
