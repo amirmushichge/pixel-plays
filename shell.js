@@ -241,7 +241,7 @@ window.PixelPlays = (() => {
     for (const part of song.parts) for (const note of part.notes) song.byBar[Math.floor(note[0] / song.meter) % song.bars].push([part, note]);
     synth = { song, ctx: null, level: 1, fade: .5, muted: false, target: null };
     const start = () => {
-      if (synth.ctx) { if (synth.ctx.state === 'suspended') synth.ctx.resume(); return; }
+      if (synth.ctx) { if (synth.ctx.state !== 'running' && !document.hidden) synth.ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       const ctx = synth.ctx = new AC();
@@ -262,7 +262,8 @@ window.PixelPlays = (() => {
       setInterval(tickSong, 100);
       tickSong();
     };
-    for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, start);
+    // iOS only lets a gesture's end (touchend, click) unlock sound, so listen to those too
+    for (const kind of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(kind, start);
     document.getElementById('mute').addEventListener('click', () => { synth.muted = !synth.muted; tickSong(); });
     document.addEventListener('visibilitychange', () => {
       if (!synth.ctx) return;
