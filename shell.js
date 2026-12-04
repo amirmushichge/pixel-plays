@@ -9,6 +9,7 @@ window.PixelPlays = (() => {
     { id: 'tie-break', title: 'Tie-Break' },
     { id: 'mini-ramp', title: 'Mini Ramp' },
     { id: 'frescobol', title: 'Frescobol' },
+    { id: 'cricket', title: 'Cricket' },
   ];
   const MUSIC_VOLUME = .4;
   const CREDITS = [
