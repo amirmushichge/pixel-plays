@@ -1,0 +1,20 @@
+# Pixel Plays
+
+> Small browser games in isometric pixel art, free to play at https://pixelplays.games/. Open source under MIT (https://github.com/amirmushichge/pixel-plays). Made by Amir Mushich (https://amirmushich.com/) and community contributors.
+
+## Games
+- [Balote](https://pixelplays.games/balote/): Bocce on a sand court under a tree. Roll your balls closest to the jack before the bot does; first to 5 points wins. Controls: Drag back and release; arrows and space. By Amir Mushich.
+- [Stari Most](https://pixelplays.games/stari-most/): Dive off the Old Bridge in Mostar. Hold to wind up, release to jump, flip in the air and try to enter the water vertically. Five dives. Controls: Hold and release. By Amir Mushich.
+- [Rooftop Laundry](https://pixelplays.games/laundry/): Clothes are drying on a rooftop and a storm is coming. Drag the washing into the basket before the rain soaks it. Controls: Drag; space. By Amir Mushich.
+- [Tie-Break](https://pixelplays.games/tie-break/): A tennis tie-break on clay against a bot. The moment you hit decides where the ball lands. Controls: Tap; space. By Amir Mushich.
+- [Mini Ramp](https://pixelplays.games/mini-ramp/): A skateboard mini ramp among palm trees. Pump for height and grab in the air; you have 60 seconds for the best run. Controls: Hold and release; space. By Amir Mushich.
+- [Frescobol](https://pixelplays.games/frescobol/): Frescobol, the Brazilian beach paddle game. You and a partner keep the rally going in the wind; perfect hits build a combo, a smash or a lob changes the pace. Controls: Tap; hold and release to smash; double-tap to lob; space. By Peter Dirickson.
+- [Cricket](https://pixelplays.games/cricket/): Gully cricket in a laneway. Pick a team and chase a target in 5 overs with 3 wickets; hit into the gaps and mind the house wall. Controls: Arrows or mouse to aim, space or click to hit; tap on touch screens. By Varun Vachhar.
+
+## Tools
+- [Lo-Fi Weather](https://weather.amirmushich.com/): The weather in any city right now, as a pixel poster.
+- [Make your own game](https://github.com/amirmushichge/pixel-plays#add-a-game): Fork the repo, add a folder, open a pull request.
+
+## How it works
+- Every game is one HTML page of plain JavaScript. A shared engine draws the scene in code on a 360x280 canvas and scales it up; there are no image assets or build step.
+- Anyone can add a game: fork the repo, add a folder with index.html, add it to GAMES in shell.js and site/games.json, open a pull request. Accepted games are listed on the site with the author's name.

@@ -59,6 +59,12 @@ window.PixelPlays = (() => {
     const list = document.createElement('ul');
     list.id = 'pp-list';
     list.hidden = true;
+    const home = document.createElement('li');
+    const homeLink = document.createElement('a');
+    homeLink.href = '../';
+    homeLink.textContent = 'All games';
+    home.append(homeLink);
+    list.append(home);
     for (const g of GAMES) {
       const item = document.createElement('li');
       if (g.soon) {

@@ -2,8 +2,159 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Pixel Plays</title>
-<meta http-equiv="refresh" content="0; url=balote/">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pixel Plays: small isometric pixel games to play in your browser</title>
+<meta name="description" content="Small browser games in isometric pixel art. Play free in any browser, on a phone or a laptop. Open source under MIT; anyone can add a game.">
+<link rel="canonical" href="https://pixelplays.games/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pixel Plays">
+<meta property="og:title" content="Pixel Plays">
+<meta property="og:description" content="Small browser games in isometric pixel art. Play free in any browser, on a phone or a laptop. Open source under MIT; anyone can add a game.">
+<meta property="og:url" content="https://pixelplays.games/">
+<meta property="og:image" content="https://pixelplays.games/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@AmirMushich">
+<link rel="icon" href="img/icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://pixelplays.games/#site","name":"Pixel Plays","url":"https://pixelplays.games/","description":"Small browser games in isometric pixel art. Play free in any browser, on a phone or a laptop. Open source under MIT; anyone can add a game.","publisher":{"@type":"Person","name":"Amir Mushich","url":"https://amirmushich.com/"}},{"@type":"ItemList","name":"Pixel Plays games","itemListElement":[{"@type":"ListItem","position":1,"url":"https://pixelplays.games/balote/","name":"Balote"},{"@type":"ListItem","position":2,"url":"https://pixelplays.games/stari-most/","name":"Stari Most"},{"@type":"ListItem","position":3,"url":"https://pixelplays.games/laundry/","name":"Rooftop Laundry"},{"@type":"ListItem","position":4,"url":"https://pixelplays.games/tie-break/","name":"Tie-Break"},{"@type":"ListItem","position":5,"url":"https://pixelplays.games/mini-ramp/","name":"Mini Ramp"},{"@type":"ListItem","position":6,"url":"https://pixelplays.games/frescobol/","name":"Frescobol"},{"@type":"ListItem","position":7,"url":"https://pixelplays.games/cricket/","name":"Cricket"}]}]}</script>
+<style>
+  :root { --ink: #1c1b19; --muted: #8b877f; --paper: #fff; --line: #e7e4de; }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); color: var(--ink); font: 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; padding: 0 max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left)); }
+  a { color: inherit; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0 0; }
+  header nav { display: flex; gap: 20px; }
+  header nav a, footer a { color: var(--muted); text-decoration: none; }
+  header nav a:hover, footer a:hover { color: var(--ink); }
+  .mark { font-weight: 600; text-decoration: none; }
+  .intro { max-width: 520px; margin: 72px auto 64px; text-align: center; }
+  .intro h1 { font: inherit; font-weight: 600; font-size: 13px; margin: 0 0 8px; }
+  .intro p { margin: 0; color: var(--muted); }
+  h2 { font: inherit; font-weight: 600; margin: 0 0 4px; padding-top: 24px; border-top: 1px solid var(--ink); display: flex; justify-content: space-between; }
+  h2 span { color: var(--muted); font-weight: 400; }
+  .grid { list-style: none; margin: 0 0 64px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 24px; }
+  .card { display: flex; flex-direction: column; padding-bottom: 20px; }
+  .card > a { display: flex; flex-direction: column; text-decoration: none; }
+  .card img, .plus { width: 100%; height: auto; aspect-ratio: 4 / 3; display: block; image-rendering: auto; }
+  .card > a:hover img { transform: translateY(-3px); }
+  .card img { transition: transform .25s ease; }
+  .t { font-weight: 600; margin-top: 4px; }
+  .l, .by { color: var(--muted); }
+  .by a { color: var(--muted); text-underline-offset: 2px; }
+  .by a:hover { color: var(--ink); }
+  .plus { position: relative; }
+  .plus::before, .plus::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink); transform: translate(-50%, -50%); }
+  .plus::before { width: 48px; height: 8px; }
+  .plus::after { width: 8px; height: 48px; }
+  .about { max-width: 620px; margin: 0 0 64px; }
+  .about p { margin: 0 0 12px; }
+  footer { display: flex; flex-wrap: wrap; gap: 8px 20px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); }
+  @media (max-width: 600px) { .intro { margin: 48px auto 40px; } header nav { gap: 14px; } .grid { grid-template-columns: 1fr 1fr; gap: 4px 12px; } .grid .l { font-size: 12px; } }
+</style>
 </head>
-<body><a href="balote/">Balote</a></body>
+<body>
+  <header>
+    <a class="mark" href="./">Pixel Plays</a>
+    <nav aria-label="Sections"><a href="#games">Games</a><a href="#tools">Tools</a><a href="https://github.com/amirmushichge/pixel-plays" rel="noopener">GitHub</a></nav>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>Small isometric pixel games for the browser</h1>
+      <p>Each game is one small place you can play in a minute, on a phone or a laptop. Free, open source, and anyone can add a game.</p>
+    </section>
+    <section id="games" aria-labelledby="games-h">
+      <h2 id="games-h">Games <span>7</span></h2>
+      <ul class="grid">
+      <li class="card">
+        <a href="balote/">
+          <img src="img/balote.png" width="1000" height="750" alt="Balote: Bocce against a bot, first to 5." loading="lazy">
+          <span class="t">Balote</span>
+          <span class="l">Bocce against a bot, first to 5.</span>
+        </a>
+        <span class="by">by <a href="https://x.com/AmirMushich" rel="noopener">Amir Mushich</a></span>
+      </li>
+      <li class="card">
+        <a href="stari-most/">
+          <img src="img/stari-most.png" width="1000" height="750" alt="Stari Most: Five dives off the old bridge in Mostar." loading="lazy">
+          <span class="t">Stari Most</span>
+          <span class="l">Five dives off the old bridge in Mostar.</span>
+        </a>
+        <span class="by">by <a href="https://x.com/AmirMushich" rel="noopener">Amir Mushich</a></span>
+      </li>
+      <li class="card">
+        <a href="laundry/">
+          <img src="img/laundry.png" width="1000" height="750" alt="Rooftop Laundry: Get the washing into the basket before the storm." loading="lazy">
+          <span class="t">Rooftop Laundry</span>
+          <span class="l">Get the washing into the basket before the storm.</span>
+        </a>
+        <span class="by">by <a href="https://x.com/AmirMushich" rel="noopener">Amir Mushich</a></span>
+      </li>
+      <li class="card">
+        <a href="tie-break/">
+          <img src="img/tie-break.png" width="1000" height="750" alt="Tie-Break: A clay-court tie-break against a bot." loading="lazy">
+          <span class="t">Tie-Break</span>
+          <span class="l">A clay-court tie-break against a bot.</span>
+        </a>
+        <span class="by">by <a href="https://x.com/AmirMushich" rel="noopener">Amir Mushich</a></span>
+      </li>
+      <li class="card">
+        <a href="mini-ramp/">
+          <img src="img/mini-ramp.png" width="1000" height="750" alt="Mini Ramp: 60 seconds on a skate ramp: pump, fly, grab." loading="lazy">
+          <span class="t">Mini Ramp</span>
+          <span class="l">60 seconds on a skate ramp: pump, fly, grab.</span>
+        </a>
+        <span class="by">by <a href="https://x.com/AmirMushich" rel="noopener">Amir Mushich</a></span>
+      </li>
+      <li class="card">
+        <a href="frescobol/">
+          <img src="img/frescobol.png" width="1000" height="750" alt="Frescobol: Keep a beach-paddle rally alive with a partner." loading="lazy">
+          <span class="t">Frescobol</span>
+          <span class="l">Keep a beach-paddle rally alive with a partner.</span>
+        </a>
+        <span class="by">by <a href="https://peterwd.com" rel="noopener">Peter Dirickson</a></span>
+      </li>
+      <li class="card">
+        <a href="cricket/">
+          <img src="img/cricket.png" width="1000" height="750" alt="Cricket: Street cricket: chase a target in 5 overs." loading="lazy">
+          <span class="t">Cricket</span>
+          <span class="l">Street cricket: chase a target in 5 overs.</span>
+        </a>
+        <span class="by">by <a href="https://github.com/winkerVSbecks" rel="noopener">Varun Vachhar</a></span>
+      </li>
+      </ul>
+    </section>
+    <section id="tools" aria-labelledby="tools-h">
+      <h2 id="tools-h">Tools <span>2</span></h2>
+      <ul class="grid">
+      <li class="card">
+        <a href="https://weather.amirmushich.com/" rel="noopener">
+          <img src="img/lofi-weather.png" width="1000" height="750" alt="Lo-Fi Weather" loading="lazy">
+          <span class="t">Lo-Fi Weather ↗</span>
+          <span class="l">The weather in any city right now, as a pixel poster.</span>
+        </a>
+      </li>
+      <li class="card">
+        <a href="https://github.com/amirmushichge/pixel-plays#add-a-game" rel="noopener">
+          <span class="plus" aria-hidden="true"></span>
+          <span class="t">Make your own game ↗</span>
+          <span class="l">Fork the repo, add a folder, open a pull request.</span>
+        </a>
+      </li>
+      </ul>
+    </section>
+    <section class="about" aria-labelledby="about-h">
+      <h2 id="about-h">About</h2>
+      <p>Pixel Plays is a set of small browser games drawn as isometric pixel dioramas: a bocce court, the Old Bridge in Mostar, a rooftop before a storm, a beach, a laneway. Every game runs in the browser with no install and no account.</p>
+      <p>The engine draws each scene in code at 360×280 pixels and scales it up, so the games load fast on any device. The code is open under the MIT License. To add a game, fork the <a href="https://github.com/amirmushichge/pixel-plays">GitHub repo</a>, add a folder and open a pull request; accepted games appear here with their author's name.</p>
+      <p>Made by <a href="https://amirmushich.com/">Amir Mushich</a> from a concept by <a href="https://x.com/awwbhi2" rel="noopener">abhi</a>, with games by <a href="https://peterwd.com" rel="noopener">Peter Dirickson</a> and <a href="https://github.com/winkerVSbecks" rel="noopener">Varun Vachhar</a>.</p>
+    </section>
+  </main>
+  <footer>
+    <span>Built by <a href="https://amirmushich.com/">Amir Mushich</a></span>
+    <a href="https://github.com/amirmushichge/pixel-plays" rel="noopener">Code (MIT)</a>
+    <a href="https://x.com/AmirMushich" rel="noopener">X</a>
+  </footer>
+</body>
 </html>

@@ -1,0 +1,16 @@
+{
+  "site": "https://pixelplays.games",
+  "games": [
+    { "id": "balote", "title": "Balote", "line": "Bocce against a bot, first to 5.", "about": "Bocce on a sand court under a tree. Roll your balls closest to the jack before the bot does; first to 5 points wins.", "input": "Drag back and release; arrows and space", "authors": [["Concept", "abhi", "https://x.com/awwbhi2"], ["Game", "Amir Mushich", "https://x.com/AmirMushich"]] },
+    { "id": "stari-most", "title": "Stari Most", "line": "Five dives off the old bridge in Mostar.", "about": "Dive off the Old Bridge in Mostar. Hold to wind up, release to jump, flip in the air and try to enter the water vertically. Five dives.", "input": "Hold and release", "authors": [["Concept", "abhi", "https://x.com/awwbhi2"], ["Game", "Amir Mushich", "https://x.com/AmirMushich"]] },
+    { "id": "laundry", "title": "Rooftop Laundry", "line": "Get the washing into the basket before the storm.", "about": "Clothes are drying on a rooftop and a storm is coming. Drag the washing into the basket before the rain soaks it.", "input": "Drag; space", "authors": [["Concept", "abhi", "https://x.com/awwbhi2"], ["Game", "Amir Mushich", "https://x.com/AmirMushich"]] },
+    { "id": "tie-break", "title": "Tie-Break", "line": "A clay-court tie-break against a bot.", "about": "A tennis tie-break on clay against a bot. The moment you hit decides where the ball lands.", "input": "Tap; space", "authors": [["Concept", "abhi", "https://x.com/awwbhi2"], ["Game", "Amir Mushich", "https://x.com/AmirMushich"]] },
+    { "id": "mini-ramp", "title": "Mini Ramp", "line": "60 seconds on a skate ramp: pump, fly, grab.", "about": "A skateboard mini ramp among palm trees. Pump for height and grab in the air; you have 60 seconds for the best run.", "input": "Hold and release; space", "authors": [["Concept", "abhi", "https://x.com/awwbhi2"], ["Game", "Amir Mushich", "https://x.com/AmirMushich"]] },
+    { "id": "frescobol", "title": "Frescobol", "line": "Keep a beach-paddle rally alive with a partner.", "about": "Frescobol, the Brazilian beach paddle game. You and a partner keep the rally going in the wind; perfect hits build a combo, a smash or a lob changes the pace.", "input": "Tap; hold and release to smash; double-tap to lob; space", "authors": [["Game", "Peter Dirickson", "https://peterwd.com"], ["Engine", "Amir Mushich", "https://x.com/AmirMushich"]], "community": true, "pr": 4 },
+    { "id": "cricket", "title": "Cricket", "line": "Street cricket: chase a target in 5 overs.", "about": "Gully cricket in a laneway. Pick a team and chase a target in 5 overs with 3 wickets; hit into the gaps and mind the house wall.", "input": "Arrows or mouse to aim, space or click to hit; tap on touch screens", "authors": [["Game", "Varun Vachhar", "https://github.com/winkerVSbecks"], ["Engine", "Amir Mushich", "https://x.com/AmirMushich"]], "community": true, "pr": 3 }
+  ],
+  "tools": [
+    { "id": "lofi-weather", "title": "Lo-Fi Weather", "line": "The weather in any city right now, as a pixel poster.", "href": "https://weather.amirmushich.com/", "img": "img/lofi-weather.png" },
+    { "id": "make-a-game", "title": "Make your own game", "line": "Fork the repo, add a folder, open a pull request.", "href": "https://github.com/amirmushichge/pixel-plays#add-a-game", "img": "img/make-a-game.png" }
+  ]
+}
