@@ -9,6 +9,9 @@
     { "id": "frescobol", "title": "Frescobol", "line": "Keep a beach-paddle rally alive with a partner.", "about": "Frescobol, the Brazilian beach paddle game. You and a partner keep the rally going in the wind; perfect hits build a combo, a smash or a lob changes the pace.", "input": "Tap; hold and release to smash; double-tap to lob; space", "authors": [["Game", "Peter Dirickson", "https://peterwd.com"], ["Engine", "Amir Mushich", "https://x.com/AmirMushich"]], "community": true, "pr": 4 },
     { "id": "cricket", "title": "Cricket", "line": "Street cricket: chase a target in 5 overs.", "about": "Gully cricket in a laneway. Pick a team and chase a target in 5 overs with 3 wickets; hit into the gaps and mind the house wall.", "input": "Arrows or mouse to aim, space or click to hit; tap on touch screens", "authors": [["Game", "Varun Vachhar", "https://github.com/winkerVSbecks"], ["Engine", "Amir Mushich", "https://x.com/AmirMushich"]], "community": true, "pr": 3 }
   ],
+  "contributors": [
+    { "what": "synth music in the engine", "name": "Asfar", "url": "https://github.com/asfarsadewa", "pr": 2 }
+  ],
   "tools": [
     { "id": "lofi-weather", "title": "Lo-Fi Weather", "line": "The weather in any city right now, as a pixel poster.", "href": "https://weather.amirmushich.com/", "img": "img/lofi-weather.png" },
     { "id": "make-a-game", "title": "Make your own game", "line": "Fork the repo, add a folder, open a pull request.", "href": "https://github.com/amirmushichge/pixel-plays#add-a-game", "img": "img/make-a-game.png" }

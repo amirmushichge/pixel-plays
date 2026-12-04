@@ -123,7 +123,7 @@ const home = `<!doctype html>
       <h2 id="about-h">About</h2>
       <p>Pixel Plays is a set of small browser games drawn as isometric pixel dioramas: a bocce court, the Old Bridge in Mostar, a rooftop before a storm, a beach, a laneway. Every game runs in the browser with no install and no account.</p>
       <p>The engine draws each scene in code at 360×280 pixels and scales it up, so the games load fast on any device. The code is open under the MIT License. To add a game, fork the <a href="https://github.com/amirmushichge/pixel-plays">GitHub repo</a>, add a folder and open a pull request; accepted games appear here with their author's name.</p>
-      <p>Made by <a href="https://amirmushich.com/">Amir Mushich</a> from a concept by <a href="https://x.com/awwbhi2" rel="noopener">abhi</a>, with games by ${data.games.filter(g => g.community).map(g => `<a href="${esc(g.authors[0][2])}" rel="noopener">${esc(g.authors[0][1])}</a>`).join(' and ')}.</p>
+      <p>Made by <a href="https://amirmushich.com/">Amir Mushich</a> from a concept by <a href="https://x.com/awwbhi2" rel="noopener">abhi</a>, with games by ${data.games.filter(g => g.community).map(g => `<a href="${esc(g.authors[0][2])}" rel="noopener">${esc(g.authors[0][1])}</a>`).join(' and ')}${(data.contributors || []).map(c => `, and ${esc(c.what)} by <a href="${esc(c.url)}" rel="noopener">${esc(c.name)}</a>`).join('')}.</p>
     </section>
   </main>
   <footer>
@@ -190,6 +190,7 @@ ${data.tools.map(t => `- [${t.title}](${t.href}): ${t.line}`).join('\n')}
 
 ## How it works
 - Every game is one HTML page of plain JavaScript. A shared engine draws the scene in code on a 360x280 canvas and scales it up; there are no image assets or build step.
-- Anyone can add a game: fork the repo, add a folder with index.html, add it to GAMES in shell.js and site/games.json, open a pull request. Accepted games are listed on the site with the author's name.
+${(data.contributors || []).map(c => `- ${c.what[0].toUpperCase() + c.what.slice(1)}: ${c.name} (${c.url}).
+`).join('')}- Anyone can add a game: fork the repo, add a folder with index.html, add it to GAMES in shell.js and site/games.json, open a pull request. Accepted games are listed on the site with the author's name.
 `);
 console.log('built', data.games.length, 'games,', data.tools.length, 'tools');

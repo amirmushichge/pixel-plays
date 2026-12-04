@@ -17,4 +17,5 @@
 
 ## How it works
 - Every game is one HTML page of plain JavaScript. A shared engine draws the scene in code on a 360x280 canvas and scales it up; there are no image assets or build step.
+- Synth music in the engine: Asfar (https://github.com/asfarsadewa).
 - Anyone can add a game: fork the repo, add a folder with index.html, add it to GAMES in shell.js and site/games.json, open a pull request. Accepted games are listed on the site with the author's name.
