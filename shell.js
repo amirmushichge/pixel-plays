@@ -11,6 +11,7 @@ window.PixelPlays = (() => {
     { id: 'frescobol', title: 'Frescobol' },
     { id: 'cricket', title: 'Cricket' },
     { id: 'snowball-fight', title: 'Snowball Fight' },
+    { id: 'stone-skipper', title: 'Stone Skipper' },
   ];
   const MUSIC_VOLUME = .4;
   const CREDITS = [
