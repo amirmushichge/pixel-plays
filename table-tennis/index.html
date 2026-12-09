@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Table Tennis: Time your returns on a sunny park table · Pixel Plays</title>
+<!-- PP-SEO -->
+<meta name="description" content="Play a one-button table tennis match against a bot in a sunny park. Time your swings after the bounce to hit wide returns and fast drives. First to 11, win by two. Free to play in your browser. A Pixel Plays game.">
+<link rel="canonical" href="https://pixelplays.games/table-tennis/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pixel Plays">
+<meta property="og:title" content="Table Tennis · Pixel Plays">
+<meta property="og:description" content="Time your returns on a sunny park table.">
+<meta property="og:url" content="https://pixelplays.games/table-tennis/">
+<meta property="og:image" content="https://pixelplays.games/img/table-tennis-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Table Tennis","url":"https://pixelplays.games/table-tennis/","description":"Play a one-button table tennis match against a bot in a sunny park. Time your swings after the bounce to hit wide returns and fast drives. First to 11, win by two.","image":"https://pixelplays.games/img/table-tennis-og.png","genre":"Casual","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"license":"https://opensource.org/licenses/MIT","author":[{"@type":"Person","name":"Minghang Chamling","url":"https://github.com/cold-atom"}],"isPartOf":{"@type":"WebSite","name":"Pixel Plays","url":"https://pixelplays.games/"},"playMode":"SinglePlayer"}</script>
+<!-- /PP-SEO -->
+<style>
+  :root { --ink: #252522; --muted: #686760; --you: #a53f35; --bot: #306c66; --gold: #efac52; }
+  * { box-sizing: border-box; }
+  html { background: #fff; color: var(--ink); font: 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+  body { margin: 0; }
+  #stage { position: fixed; inset: calc(max(4px, env(safe-area-inset-top)) + 88px) 0 max(64px, calc(env(safe-area-inset-bottom) + 52px)); overflow: hidden; }
+  #c { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -49%); display: block; image-rendering: pixelated; touch-action: manipulation; cursor: pointer; }
+  #scores { position: fixed; top: calc(max(4px, env(safe-area-inset-top)) + 42px); left: 50%; transform: translateX(-50%); display: flex; gap: 20px; text-align: center; }
+  .side { display: grid; grid-template-columns: 44px; gap: 1px; }
+  .side:first-child { color: var(--you); } .side:last-child { color: var(--bot); }
+  .side b { font-size: 23px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .side span { font-size: 10px; letter-spacing: .08em; }
+  #timing, #status { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); }
+  #status { white-space: nowrap; }
+  #status:not(.match-over) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #timing { width: 126px; height: 7px; background: #e8e6e0; visibility: hidden; }
+  #timing.on { visibility: visible; }
+  #timing::before { content: ''; position: absolute; inset: 0 0 0 32%; background: #cfcac0; }
+  #sweet { position: absolute; left: 58.52%; width: 14.96%; height: 100%; background: var(--gold); }
+  #needle { position: absolute; top: -2px; width: 2px; height: 11px; background: var(--ink); }
+  button { font: inherit; background: none; border: 0; cursor: pointer; }
+  #replay { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); min-width: 40px; min-height: 42px; color: var(--bot); font-size: 20px; }
+  #mute { position: fixed; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); padding: 8px; color: var(--muted); }
+  @media (max-width: 600px) {
+    #stage { bottom: max(105px, calc(env(safe-area-inset-bottom) + 90px)); }
+  }
+  @media (max-width: 460px) {
+    body #pp-credits { gap: 10px; font-size: 10px; }
+  }
+  @media (max-height: 540px) and (orientation: landscape) {
+    #stage { inset: 38px max(168px, calc(env(safe-area-inset-right) + 168px)) 28px env(safe-area-inset-left); }
+    #scores { top: 66px; left: auto; right: calc(env(safe-area-inset-right) + 42px); transform: none; }
+  }
+</style>
+</head>
+<body>
+<main id="stage"><canvas id="c" tabindex="0" role="button" aria-label="Table tennis court. Tap or press Space to play."></canvas></main>
+<div id="scores" role="group" aria-label="Score">
+  <div class="side"><span>YOU</span><b id="s0">0</b></div>
+  <div class="side"><span>BOT</span><b id="s1">0</b></div>
+  <div id="status" role="status"></div>
+  <div id="timing" aria-hidden="true"><i id="sweet"></i><i id="needle"></i></div>
+  <button id="replay" type="button" title="Play again" aria-label="Play again" hidden>↻</button>
+</div>
+<button id="mute" type="button" aria-pressed="false">sound on</button>
+<script src="../shell.js"></script>
+<script>
+PixelPlays.mount({
+  id: 'table-tennis', music: false,
+  credits: [['Game by', 'Minghang Chamling', 'https://github.com/cold-atom'], ['Engine by', 'Amir Mushich', 'https://amirmushich.com/']],
+  rules: [
+    'You wear red. Your player moves into position automatically. Tap or click the court, or press Space, to start a point or swing.',
+    'On your serve, tap or press Space to start the gold ring. Tap again to choose the first bounce. Your player steps into line and serves into that lane.',
+    'Watch the timing bar below the score. After the ball bounces on your side, swing once the marker enters the darker part of the bar. Early goes left, late goes right, and the gold middle makes a fast drive.',
+    'Mix up your returns to move the bot around. The serve alternates every two points, then every point at 10–10.',
+    'First to 11 with a two-point lead wins. Use the replay arrow by the score to start a new match.',
+  ],
+});
+window.PP_SCENE = { originY: 16, shadowX: 1.05, shadowY: -.62 };
+</script>
+<script src="../engine.js"></script>
+<script>
+'use strict';
+
+const HALF = 7.1, WIDTH = 3.95, TOP = 1.85, NET = .46, RADIUS = .19;
+const SURFACE = TOP + RADIUS, PADDLE_X = 7.85, GRAVITY = 13;
+const BLUE = [59, 126, 164], APRON = [40, 76, 104], METAL = [66, 84, 83];
+const BRICK = [[164, 107, 81], [180, 119, 87], [188, 131, 97], [156, 101, 80]];
+const PAVERS = [[187, 167, 144], [201, 182, 155], [209, 191, 166], [216, 198, 172]];
+const WOOD = [164, 115, 68], IRON = [56, 79, 72], IVORY = rgb(241, 243, 221);
+const ORANGE = [255, 165, 63], BLADE = [[194, 56, 41], [74, 129, 114]], RUBBER = [40, 52, 51];
+const PLAYERS = [
+  { shirt: [211, 84, 62], stripe: [188, 62, 44], legs: [62, 69, 85], skin: [224, 172, 125], hair: [61, 40, 35] },
+  { shirt: [69, 143, 129], stripe: [53, 116, 107], legs: [218, 201, 167], skin: [177, 121, 89], hair: [46, 42, 40] },
+];
+
+/* ---------- a park court, drawn in pixels ---------- */
+function groundColor(x, y, ix, iy, i) {
+  const edge = (Math.abs(x / 16) ** 5 + Math.abs(y / 10.1) ** 5) ** .2;
+  const salt = hash(ix, iy), ragged = edge + (noise(x * 1.6, y * 1.6) - .5) * .12;
+  if (ragged > 1.02 || (ragged > .92 && salt < (ragged - .92) * 10)) return 0;
+  const ay = Math.abs(y), ax = Math.abs(x);
+  const apron = ax < 12.4 && ay < 6.2;
+  const path = x > 9 && y > -.9 && y < 2.9 || y > 5.6 && x > -2.8 && x < .5;
+  if (apron || path) {
+    const row = Math.floor(y / 1.06), gx = (x + (row & 1) * .88) / 1.76;
+    const seam = gx - Math.floor(gx) < .045 || y / 1.06 - row < .058;
+    if ((Math.abs(ax - 11.85) < .15 && ay < 5.7) || (Math.abs(ay - 5.65) < .13 && ax < 11.85)) {
+      return salt < .24 ? rgb(157, 108, 82) : rgb(176, 127, 95);
+    }
+    const t = hash(Math.floor(gx), row) * .59 + noise(x * .25, y * .3) * .37 + (salt - .5) * .17;
+    if (seam && salt > .19) return rgb(169, 151, 129);
+    if (salt > .987) return rgb(231, 211, 184);
+    return rgb(...PAVERS[clamp(t * 4 | 0, 0, 3)]);
+  }
+  kinds[i] = KIND_GRASS;
+  const t = noise(x * .56, y * .73) * .85 + salt * .33;
+  return rgb(...GRASS[clamp(t * 4.3 | 0, 0, 3)]);
+}
+
+function tabletop() {
+  for (const x of [-5.65, 5.65]) for (const y of [-3, 3]) {
+    box(x - .15, y - .15, 0, x + .15, y + .15, TOP - .13, METAL);
+    box(x - .25, y - .24, 0, x + .25, y + .24, .12, IRON);
+    for (let z = .15; z < TOP; z += .18) castShadow(x, y, z, .19);
+  }
+  for (const x of [-5.65, 5.65]) box(x - .12, -3.04, .7, x + .12, 3.04, .91, METAL);
+  box(-HALF, -WIDTH, TOP - .32, HALF, WIDTH, TOP - .04, APRON);
+  box(-HALF, -WIDTH, TOP - .06, HALF, WIDTH, TOP, BLUE);
+  for (let x = -HALF; x <= HALF; x += .044) for (let y = -WIDTH; y <= WIDTH; y += .044) {
+    if (Math.abs(x) > HALF - .16 || Math.abs(y) > WIDTH - .16 || Math.abs(y) < .065) plot(x, y, TOP + .012, IVORY);
+  }
+  for (let x = -HALF + .05; x < HALF; x += .27) for (let y = -WIDTH + .05; y < WIDTH; y += .24) {
+    castShadow(x, y, TOP, .19, 1, 0);
+  }
+  const edge = WIDTH + .26, wire = rgb(47, 65, 78);
+  for (let y = -edge; y <= edge; y += .026) for (let z = 0; z <= NET; z += .024) {
+    if (z > NET - .09 || (y + edge) % .35 < .079 || z % .21 < .045) plot(0, y, TOP + z, z > NET - .09 ? IVORY : wire);
+  }
+  for (const y of [-edge, edge]) box(-.12, y - .10, TOP - .25, .12, y + .10, TOP + NET + .08, METAL);
+}
+
+function bench() {
+  const x0 = 1.15, x1 = 5.85, y = -7.25;
+  for (const x of [x0 + .32, x1 - .34]) {
+    box(x - .085, y - .4, 0, x + .085, y + .37, .73, IRON);
+    box(x - .085, y - .47, .55, x + .085, y - .33, 1.55, IRON);
+  }
+  for (let k = 0; k < 4; k++) box(x0, y - .4 + k * .2, .67, x1, y - .24 + k * .2, .79, WOOD, k);
+  for (let k = 0; k < 3; k++) box(x0, y - .47, .98 + k * .23, x1, y - .31, 1.17 + k * .23, WOOD, k);
+  box(2.02, y - .13, .80, 3.28, y + .26, .92, [227, 213, 171]);
+  box(2.16, y - .03, .92, 3.15, y + .29, .99, [210, 177, 115]);
+  box(4.92, y - .12, .80, 5.20, y + .16, 1.28, [89, 146, 151]);
+  box(4.95, y - .09, 1.28, 5.17, y + .13, 1.38, [237, 224, 190]);
+  for (let x = x0; x < x1; x += .25) { castShadow(x, y, .8, .39); castShadow(x, y - .35, 1.35, .24); }
+}
+
+function bricks(start, end, y) {
+  for (let row = 0; row < 3; row++) for (let col = 0, x = start - (row & 1) * .65; x < end; col++, x += 1.3) {
+    box(Math.max(start, x), y, row * .29, Math.min(end, x + 1.26), y + .53, (row + 1) * .29 - .035, BRICK[(row + col * 3) & 3], col);
+  }
+  for (let x = start; x < end; x += 1.31) box(x, y - .06, .83, Math.min(end, x + 1.27), y + .59, 1.01, PAVERS[1]);
+  for (let x = start; x <= end; x += .29) castShadow(x, y, .85, .39);
+}
+
+function flowers(x, y, spread, count, seed) {
+  const stem = [[86, 114, 62], [104, 131, 70], [130, 149, 76]], blooms = [[234, 167, 64], [248, 206, 105], [235, 218, 185], [211, 118, 102]];
+  for (let n = seed; n < seed + count; n++) {
+    const a = hash(n, 0) * Math.PI * 2, r = Math.sqrt(hash(n, 7)) * spread;
+    const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * .6, z = .17 + hash(n, 3) * .55;
+    const color = stem[n % stem.length], shift = (hash(n, 6) - .5) * .19;
+    capsule([px, py, 0], [px + shift, py, z], .045, .025, () => color, 'solid');
+    sphere(px + shift, py, z, .074 + hash(n, 2) * .066, blooms[n % blooms.length], 'solid');
+  }
+}
+
+function lamp() {
+  const x = 9.5, y = -7.45;
+  box(x - .24, y - .24, 0, x + .24, y + .24, .17, PAVERS[0]);
+  box(x - .11, y - .11, .17, x + .11, y + .11, 4.02, IRON);
+  box(x - .31, y - .3, 3.91, x + .31, y + .3, 4.02, IRON);
+  box(x - .23, y - .22, 4.02, x + .23, y + .22, 4.58, [225, 201, 137]);
+  for (const dx of [-.23, .20]) for (const dy of [-.22, .19]) box(x + dx, y + dy, 4.02, x + dx + .052, y + dy + .052, 4.58, IRON);
+  box(x - .33, y - .32, 4.56, x + .33, y + .32, 4.67, IRON);
+  box(x - .20, y - .19, 4.67, x + .20, y + .19, 4.79, METAL);
+  for (let z = 0; z <= 4.8; z += .14) castShadow(x, y, z, z < 4 ? .095 : .28);
+}
+
+function bake() {
+  zb.fill(-1e9);
+  pix.fill(PAPER);
+  for (let iy = 0; iy < H; iy++) for (let ix = 0; ix < W; ix++) {
+    const p = unproject(ix + .5, iy + .5), i = iy * W + ix, c = groundColor(p.x, p.y, ix, iy, i);
+    if (!c) continue;
+    pix[i] = c; ground[i] = 1; zb[i] = (p.x + p.y) / R2 * COS;
+  }
+  growGrass();
+  groundZ.set(zb);
+  bricks(-7.7, 8.5, -8.46);
+  bricks(10.36, 13.05, -8.46);
+  growTree(-9.4, -6.5, 1.25, 430, 55);
+  growTree(12.25, -5.9, .64, 220, 900);
+  bench();
+  lamp();
+  flowers(-5.7, -7.2, 2, 56, 67);
+  flowers(-6.3, 6.95, 2.35, 58, 81);
+  flowers(6.8, 6.85, 2.05, 48, 113);
+  flowers(12.0, -7.6, 1.65, 41, 176);
+  tabletop();
+  bakeOcclusion();
+  staticShadow.set(shadowMask);
+  applyShadows(groundZ);
+  bakedPix.set(pix);
+  bakedZ.set(zb);
+}
+
+/* ---------- match and ball motion ---------- */
+const G = {
+  phase: 'ready', score: [0, 0], server: 0, time: 0, hits: 0, delay: 0,
+  leg: null, ball: null, impact: null, flash: 0, pressure: 0,
+  players: [{ y: 0, swing: 0, move: 0 }, { y: .85, swing: 0, move: 0 }],
+};
+const statusNode = document.getElementById('status'), replay = document.getElementById('replay');
+const timing = document.getElementById('timing'), needle = document.getElementById('needle');
+const scoreNodes = [document.getElementById('s0'), document.getElementById('s1')];
+const side = who => who === 0 ? 1 : -1;
+const SERVE_X = HALF / 2;
+const serveAimY = () => (WIDTH - .8) * Math.sin(G.aimTime * 2.1);
+const toward = (from, to, step) => from + clamp(to - from, -step, step);
+const contactWindow = leg => clamp((leg.t - (leg.contact - leg.window)) / (2 * leg.window), 0, 1);
+function canHit() {
+  return G.phase === 'rebound' && G.leg.who === 0 && Math.abs(G.leg.t - G.leg.contact) <= G.leg.window;
+}
+function ready(point = '') {
+  G.phase = 'ready'; G.hits = 0; G.pressure = 0;
+  G.ball = null; G.leg = null; G.aimTime = 0; G.aimFade = 0;
+  replay.hidden = true;
+  statusNode.classList.remove('match-over');
+  statusNode.textContent = `${point ? point + ' · ' : ''}${G.server === 0 ? 'Your serve' : 'Bot serves'}`;
+}
+function score(who) {
+  G.score[who]++;
+  scoreNodes[who].textContent = G.score[who];
+  if (G.score[who] >= 11 && G.score[who] - G.score[1 - who] >= 2) {
+    G.phase = 'over'; G.ball = null;
+    statusNode.textContent = who === 0 ? 'You win the match!' : 'Bot wins the match';
+    statusNode.classList.add('match-over');
+    replay.hidden = false;
+  } else {
+    const total = G.score[0] + G.score[1];
+    G.server = (total >= 20 ? total - 20 : Math.floor(total / 2)) % 2;
+    ready(who === 0 ? 'Your point' : 'Bot point');
+  }
+  sound(who === 0 ? 'point' : 'drop');
+}
+// Each shot is a ballistic arc to a chosen tabletop bounce. Keep its horizontal
+// velocity through the bounce so the approaching ball is readable.
+function flight(from, x, y, duration, who, serve = false) {
+  G.ball = { ...from };
+  G.phase = serve ? 'serve' : 'flight';
+  G.leg = { ...from, vx: (x - from.x) / duration, vy: (y - from.y) / duration,
+    vz: (SURFACE - from.z) / duration + GRAVITY * duration / 2, t: 0, duration, who };
+}
+function startServe() {
+  const who = G.server, s = side(who), y = G.players[who].y;
+  G.players[who].swing = .25;
+  flight({ x: PADDLE_X * s, y, z: TOP + .99 }, SERVE_X * s, who === 0 ? serveAimY() : y * .65, .34, who, true);
+  sound('hit');
+}
+function sample(leg) {
+  return { x: leg.x + leg.vx * leg.t, y: leg.y + leg.vy * leg.t,
+    z: leg.z + leg.vz * leg.t - GRAVITY * leg.t ** 2 / 2 };
+}
+function bounce(leg) {
+  G.ball.z = SURFACE;
+  G.impact = { ...G.ball }; G.flash = .18;
+  sound('bounce');
+  if (G.phase === 'serve') {
+    if (leg.who === 0) G.aimFade = .16;
+    const n = G.score[0] + G.score[1];
+    const lane = leg.who === 0 ? G.ball.y : (hash(n, 71) - .5) * 2.8;
+    flight(G.ball, -side(leg.who) * 4.75, lane, .64, 1 - leg.who);
+    return;
+  }
+  const contact = (PADDLE_X * side(leg.who) - G.ball.x) / leg.vx;
+  const window = Math.min(.133, contact * .60);
+  const vz = (.75 + GRAVITY * contact ** 2 / 2) / contact;
+  G.phase = 'rebound';
+  G.leg = { ...G.ball, vx: leg.vx, vy: leg.vy, vz, t: 0, who: leg.who, contact, window,
+    target: clamp(G.ball.y + leg.vy * contact, -4.7, 4.7) };
+}
+function playerSwing() {
+  const p = contactWindow(G.leg), drive = Math.abs(p - .5) <= .11;
+  const y = clamp((.5 - p) * 7.2, -3.45, 3.45);
+  G.hits++;
+  G.pressure = Math.max(0, G.pressure - .31) + (drive ? .84 : Math.abs(y) > 2.6 ? .59 : .27);
+  G.players[0].swing = .25;
+  flight(G.ball, -4.7 - Math.abs(y) * .13, y, drive ? .72 : .91, 1);
+  sound(drive ? 'drive' : 'hit');
+}
+function botSwing() {
+  const y = G.leg.target, bot = G.players[1];
+  // The bot reads the bounce late. Drives build pressure; corners make it travel.
+  if (Math.abs(bot.y - y) > (G.pressure > 1 ? .71 : 1.33) || G.pressure > 3.15 ||
+      (G.hits >= 4 && Math.abs(y) > 3.2 && hash(G.hits, G.score[0] + 5) < .34)) {
+    miss(1);
+    return;
+  }
+  const n = G.hits + G.score[0] * 3 + G.score[1] * 5, target = (hash(n, 44) - .5) * 5.4;
+  bot.swing = .25;
+  flight(G.ball, 4.65 + hash(n, 21) * .65, target, Math.max(.76, 1.04 - G.hits * .024), 0);
+  sound('hit');
+}
+function miss(who) {
+  G.phase = 'miss'; G.delay = .34;
+  G.leg = { ...G.ball, vx: side(who) * 8, vy: G.leg.vy * .5, vz: -3.6, t: 0, who };
+}
+// Plan one eased shuffle per destination. Hold the planted foot between shots.
+function shuffle(p, goal, dt, available) {
+  if (Math.abs(goal - p.y) < .001) { p.y = goal; p.step = null; p.move = 0; return; }
+  if (!p.step || Math.abs(p.step.goal - goal) > .001) {
+    const duration = Math.min(available, .17 + Math.abs(goal - p.y) * .095);
+    p.step = { from: p.y, goal, duration, t: 0 };
+  }
+  const step = p.step;
+  step.t += dt;
+  const t = Math.min(1, step.t / step.duration);
+  const next = lerp(step.from, step.goal, t * t * (3 - 2 * t));
+  p.move += Math.abs(next - p.y) * 3.4;
+  p.y = next;
+}
+function update(dt) {
+  G.time += dt;
+  if (G.phase === 'aim') G.aimTime += dt;
+  G.aimFade = Math.max(0, G.aimFade - dt);
+  G.flash = Math.max(0, G.flash - dt);
+  if (G.phase === 'bot-ready') {
+    G.delay -= dt;
+    if (G.delay <= 0) startServe();
+  }
+  const leg = G.leg;
+  if (leg) {
+    leg.t += dt;
+    if (G.phase === 'flight' || G.phase === 'serve') {
+      const bounces = leg.t >= leg.duration;
+      if (bounces) leg.t = leg.duration;
+      G.ball = sample(leg);
+      if (bounces) bounce(leg);
+    } else if (G.phase === 'rebound') {
+      G.ball = sample(leg);
+      if (leg.who === 1 && leg.t >= leg.contact) botSwing();
+      else if (leg.who === 0 && leg.t > leg.contact + leg.window) miss(0);
+    } else if (G.phase === 'miss') {
+      G.ball = sample(leg);
+      G.delay -= dt;
+      if (G.delay <= 0) score(1 - leg.who);
+    }
+  }
+  for (const [who, p] of G.players.entries()) {
+    p.swing = Math.max(0, p.swing - dt);
+    let goal = who === 0 ? p.y : .85, available = Infinity;
+    const f = G.leg;
+    if (who === 0 && G.phase === 'serve-step') goal = serveAimY();
+    else if (f?.who === who && G.phase === 'flight' && (who === 0 || f.t > f.duration * .62)) {
+      goal = clamp(f.y + (PADDLE_X * side(who) - f.x) * f.vy / f.vx, -4.7, 4.7);
+      available = Math.max(.12, (PADDLE_X * side(who) - f.x) / f.vx - f.t - .13);
+    } else if (f?.who === who && G.phase === 'rebound') {
+      goal = f.target;
+    } else if (p.swing > 0) goal = p.y;
+    if (who === 0) shuffle(p, goal, dt, available);
+    else {
+      const next = toward(p.y, goal, 4.8 * dt);
+      p.move = Math.abs(next - p.y) > .035 ? p.move + dt * 13 : 0;
+      p.y = next;
+    }
+    if (who === 0 && G.phase === 'serve-step' && Math.abs(p.y - goal) < .001) startServe();
+  }
+  const f = G.leg;
+  const inbound = f?.who === 0 && (G.phase === 'flight' || G.phase === 'rebound');
+  timing.classList.toggle('on', inbound);
+  if (inbound) {
+    const read = G.phase === 'flight' ? .20 * clamp(1 + (f.t - f.duration) / .38, 0, 1) :
+      f.t < f.contact - f.window ? lerp(.20, .32, f.t / (f.contact - f.window)) : .32 + .68 * contactWindow(f);
+    needle.style.left = `${read * 100}%`;
+  }
+}
+
+/* ---------- players, paddle and table-bounce cue ---------- */
+function drawPlayer(who) {
+  const s = side(who), p = G.players[who], x = s * 8.85;
+  const swing = p.swing ? Math.sin(p.swing / .25 * Math.PI * .82) : 0;
+  const hand = figure(x, p.y, who === 0 ? Math.PI : 0, {
+    armR: 1.12 + swing * 1.02, armL: .47, lean: .25 + swing * .26, crouch: .29,
+    stance: .22 + Math.sin(p.move) * .13, scale: 1.1,
+  }, PLAYERS[who], dynamicAdd);
+  const handle = [hand[0] - s * .16, hand[1] + s * .10, hand[2] + .19];
+  const center = [handle[0] - s * .09, handle[1] + s * .11, handle[2] + .19];
+  capsule(hand, handle, .055, .051, () => WOOD, 'solid');
+  for (let y = -.23; y <= .23; y += .03) for (let z = -.23; z <= .23; z += .03) {
+    const r = (y / .21) ** 2 + (z / .23) ** 2;
+    if (r < 1) plot(center[0] + y * .48, center[1] + y, center[2] + z, rampOf(r > .80 ? RUBBER : BLADE[who])[z > 0 ? 4 : 3]);
+  }
+  return center;
+}
+// A small enamel ring, painted at canvas resolution so its rim stays crisp in motion.
+const aimStamp = ['   ooooo   ', ' ooHHHHHoo ', 'oGG     GGo', 'oG   H   Go', 'oGG     GGo', ' ooGGGGGoo ', '   ooooo   '];
+const aimInk = { o: rgb(91, 66, 46), G: rgb(244, 180, 69), H: rgb(255, 233, 163) };
+function drawServeAim() {
+  const p = project(SERVE_X, serveAimY(), TOP);
+  const left = Math.round(p.sx) - 5, top = Math.round(p.sy) - 3;
+  for (let y = 0; y < aimStamp.length; y++) for (let x = 0; x < aimStamp[y].length; x++) {
+    const ink = aimInk[aimStamp[y][x]];
+    if (ink !== undefined && (!G.aimFade || hash(x, y) < G.aimFade / .16)) pix[(top + y) * W + left + x] = ink;
+  }
+}
+function draw() {
+  pix.set(bakedPix); zb.set(bakedZ); pendingShadows.length = 0;
+  const windT = STILL ? 0 : Math.floor(G.time * WIND_FPS) / WIND_FPS;
+  drawLeaves(windT);
+  drawTufts(windT);
+  if (G.server === 0 && (G.phase === 'aim' || G.phase === 'serve-step' || G.phase === 'serve' || G.aimFade > 0)) drawServeAim();
+  const hands = [drawPlayer(0), drawPlayer(1)];
+  const hand = hands[G.server];
+  const ball = G.ball || (G.phase === 'over' ? null : { x: hand[0] - side(G.server) * .25, y: hand[1], z: hand[2] + .16 });
+  if (ball) {
+    if (Math.abs(ball.x) < HALF && Math.abs(ball.y) < WIDTH) {
+      const p = project(ball.x + (ball.z - TOP) * .37, ball.y - (ball.z - TOP) * .25, TOP);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const i = ((p.sy | 0) + dy) * W + (p.sx | 0) + dx;
+        if (Math.abs(zb[i] - p.d) < .17 && (dx * dx + 3 * dy * dy < 6)) tint(i, .70, .72, .82);
+      }
+    }
+    sphere(ball.x, ball.y, ball.z, RADIUS, ORANGE, 'gloss');
+  }
+  flushShadows();
+  applyShadows(groundZ);
+  shadeEdges();
+  if (G.flash > 0 && G.impact) {
+    const p = project(G.impact.x, G.impact.y, TOP), r = 2 + Math.floor((.18 - G.flash) * 28);
+    drawDots([[p.sx - r, p.sy], [p.sx + r, p.sy], [p.sx, p.sy - r / 2], [p.sx, p.sy + r / 2]], IVORY);
+  }
+  if (canHit()) {
+    const p = project(ball.x, ball.y, ball.z), gold = Math.abs(contactWindow(G.leg) - .5) <= .11;
+    const marks = [[p.sx - 4, p.sy], [p.sx + 4, p.sy], [p.sx, p.sy - 4], [p.sx, p.sy + 4]];
+    haloDots(marks);
+    drawDots(marks, gold ? rgb(224, 124, 34) : INK);
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+/* ---------- input and paddle pops ---------- */
+let audio = null, muted = false;
+const tones = { hit: [730, 270, .074, .10], drive: [940, 295, .105, .13], bounce: [380, 235, .055, .085], point: [590, 860, .14, .075], drop: [235, 145, .16, .075] };
+function sound(kind) {
+  if (!audio || muted || audio.state !== 'running') return;
+  const [from, to, d, volume] = tones[kind], at = audio.currentTime;
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = kind === 'bounce' ? 'sine' : 'triangle';
+  osc.frequency.setValueAtTime(from, at);
+  osc.frequency.exponentialRampToValueAtTime(to, at + d);
+  gain.gain.setValueAtTime(volume, at);
+  gain.gain.exponentialRampToValueAtTime(.001, at + d);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(at); osc.stop(at + d);
+}
+function tap() {
+  if (!muted) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audio && AC) audio = new AC();
+    if (audio?.state === 'suspended') audio.resume().catch(() => {});
+  }
+  if (G.phase === 'over') {
+    G.score.fill(0); for (const node of scoreNodes) node.textContent = '0';
+    G.server = 0; ready(); return;
+  }
+  if (G.phase === 'ready') {
+    if (G.server === 0) G.phase = 'aim';
+    else { G.phase = 'bot-ready'; G.delay = .48; }
+  } else if (G.phase === 'aim') {
+    G.phase = 'serve-step';
+  } else if (canHit()) playerSwing();
+  else if ((G.phase === 'flight' || G.phase === 'rebound') && G.leg.who === 0) {
+    G.players[0].swing = .20;
+  }
+}
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !e.isPrimary) return;
+  tap();
+});
+canvas.addEventListener('click', e => { if (e.detail === 0) tap(); });
+replay.addEventListener('click', () => { tap(); canvas.focus({ preventScroll: true }); });
+document.addEventListener('keydown', e => {
+  if (e.key !== ' ' && e.key !== 'Enter' || e.target.closest('button, a, dialog') || document.getElementById('pp-rules').open) return;
+  e.preventDefault();
+  if (!e.repeat) tap();
+});
+const mute = document.getElementById('mute');
+mute.addEventListener('click', () => {
+  muted = !muted;
+  mute.textContent = muted ? 'sound off' : 'sound on';
+  mute.setAttribute('aria-pressed', String(muted));
+});
+
+const stage = document.getElementById('stage');
+function resize() {
+  const dpr = devicePixelRatio || 1, scale = Math.min(stage.clientWidth / W, stage.clientHeight / 211);
+  const pixelScale = scale * dpr >= 1 ? Math.floor(scale * dpr) / dpr : scale;
+  canvas.style.width = W * pixelScale + 'px'; canvas.style.height = H * pixelScale + 'px';
+}
+addEventListener('resize', resize);
+resize(); bake(); ready(); draw();
+let last = performance.now();
+function frame(now) {
+  if (!document.hidden && !document.getElementById('pp-rules').open) {
+    update(clamp((now - last) / 1000, 0, .035));
+    draw();
+  }
+  last = now;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
