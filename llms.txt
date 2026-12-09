@@ -11,6 +11,7 @@
 - [Frescobol](https://pixelplays.games/frescobol/): Frescobol, the Brazilian beach paddle game. You and a partner keep the rally going in the wind; perfect hits build a combo, a smash or a lob changes the pace. Controls: Tap; hold and release to smash; double-tap to lob; space. By Peter Dirickson.
 - [Cricket](https://pixelplays.games/cricket/): Gully cricket in a laneway. Pick a team and chase a target in 5 overs with 3 wickets; hit into the gaps and mind the house wall. Controls: Arrows or mouse to aim, space or click to hit; tap on touch screens. By Varun Vachhar.
 - [Snowball Fight](https://pixelplays.games/snowball-fight/): Team up 2-on-2 in a snowy courtyard. Charge throws, grab golden mega snowballs, and score the most hits in 60 seconds. Controls: WASD + mouse or Space; arrow keys + Enter/Right Shift for 2P. By Aiken Given.
+- [Stone Skipper](https://pixelplays.games/stone-skipper/): Pull back to aim a stone across an autumn lake. A smooth release skips more; a hard throw travels farther. Your best chain out of five stones counts. Controls: Drag back and release, or aim with Left and Right and hold Space; tap ripples for extra skips. By Minghang Chamling.
 
 ## Tools
 - [Lo-Fi Weather](https://weather.amirmushich.com/): The weather in any city right now, as a pixel poster.

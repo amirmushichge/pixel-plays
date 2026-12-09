@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stone Skipper: Five flat stones and a still autumn lake · Pixel Plays</title>
+<!-- PP-SEO -->
+<meta name="description" content="Pull back to aim a stone across an autumn lake. A smooth release skips more; a hard throw travels farther. Your best chain out of five stones counts. Free to play in your browser. A Pixel Plays game.">
+<link rel="canonical" href="https://pixelplays.games/stone-skipper/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pixel Plays">
+<meta property="og:title" content="Stone Skipper · Pixel Plays">
+<meta property="og:description" content="Five flat stones and a still autumn lake.">
+<meta property="og:url" content="https://pixelplays.games/stone-skipper/">
+<meta property="og:image" content="https://pixelplays.games/img/stone-skipper-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Stone Skipper","url":"https://pixelplays.games/stone-skipper/","description":"Pull back to aim a stone across an autumn lake. A smooth release skips more; a hard throw travels farther. Your best chain out of five stones counts.","image":"https://pixelplays.games/img/stone-skipper-og.png","genre":"Casual","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"license":"https://opensource.org/licenses/MIT","author":[{"@type":"Person","name":"Minghang Chamling","url":"https://github.com/cold-atom"}],"isPartOf":{"@type":"WebSite","name":"Pixel Plays","url":"https://pixelplays.games/"},"playMode":"SinglePlayer"}</script>
+<!-- /PP-SEO -->
+<style>
+  * { box-sizing: border-box; }
+  html { background: white; color: #253c40; font: 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  body { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  #lake { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0,1fr); padding: max(48px,calc(env(safe-area-inset-top) + 44px)) 0 max(64px,calc(env(safe-area-inset-bottom) + 52px)); }
+  #stats { position: relative; justify-self: center; display: flex; justify-content: center; gap: clamp(10px,3vw,24px); text-align: center; font-variant-numeric: tabular-nums; }
+  #stats span { display: grid; gap: 2px; color: #6b7773; font-size: 10px; letter-spacing: .09em; }
+  #stats b { font-size: 18px; line-height: 1.15; color: #265c65; letter-spacing: 0; }
+  #stats span:first-child b { color: #97603d; }
+  #stage { display: grid; place-items: center; width: 100%; min-height: 0; padding: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #stage:focus-visible { outline: 1px dotted #819895; outline-offset: -3px; }
+  canvas { display: block; image-rendering: pixelated; }
+  #replay { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); min-width: 40px; min-height: 42px; color: #346967; font-size: 20px; }
+  #message { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  #mute { position: fixed; bottom: max(8px,env(safe-area-inset-bottom)); right: max(8px,env(safe-area-inset-right)); padding: 8px; color: #65716d; }
+  @media (max-width:600px) { #lake { padding-bottom: 110px; } body #pp-credits { font-size: 10px; gap: 8px; } }
+  @media (max-height:500px) and (orientation:landscape) {
+    #lake { padding: 36px 10px 30px; }
+    body #pp-credits { bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<main id="lake">
+  <div id="stats" aria-label="Score"><span>STONE<b id="number">1/5</b></span><span>SKIPS<b id="skips">0</b></span><span>ROUND BEST<b id="best">0</b></span><span>RECORD<b id="record">0</b></span><button id="replay" type="button" title="Play another round" aria-label="Play another round" hidden>↻</button></div>
+  <button id="stage" type="button" aria-label="Drag back to aim and release to throw"><canvas id="c" aria-hidden="true"></canvas></button>
+  <p id="message" role="status"></p>
+</main>
+<button id="mute" type="button" aria-pressed="false">sound on</button>
+<script src="../shell.js"></script>
+<script>
+PixelPlays.mount({ id: 'stone-skipper', music: false,
+  credits: [['Game by', 'Minghang Chamling', 'https://github.com/cold-atom'], ['Engine by', 'Amir Mushich', 'https://amirmushich.com/']],
+  rules: ['Five stones. Your longest chain of skips is your score.',
+    'Press anywhere on the lake and pull back like a slingshot. The dotted arc points the other way; its tip marks the first splash. Release to throw. Return to your starting point to cancel.',
+    'A tiny pull plunks. A gold tip means a smooth, low throw for the most skips; an orange tip sends the stone farther between splashes. The run ends at the bank. On keyboard, aim with Left or Right and hold Space for strength.',
+    'For a longer chain, tap when the landing ring turns gold, or just as the ripple opens. A well-timed tap saves spin. When the spin runs out, the stone sinks.',
+    'After five stones, pull back for a new round or use the replay arrow beside the score.'] });
+window.PP_SCENE = { originY: 18, shadowX: .85, shadowY: -.23 };
+</script>
+<script src="../engine.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2, WATER = 1;
+const pick = (colors,k) => colors[Math.floor(k * colors.length)];
+const mixColor = (a,b,t) => rgb(lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t));
+const ROCK = [[129,139,137],[145,147,139],[167,152,135],[112,131,130]];
+const SPRUCE = [[40,77,79],[49,92,87],[65,108,93],[82,125,99]], NEEDLE = [116,142,100];
+const AMBER = [[174,89,51],[203,114,52],[222,138,53],[236,160,64],[244,185,85]];
+const PALE = [208,192,157], POST = [130,92,68], BOARDS = [[169,125,86],[184,140,95],[176,132,93]];
+const SHALLOWS = [111,180,162], DEEP = [53,113,135], JADE = [76,151,152];
+const GRAVEL = [190,171,139], WET = [139,150,132], MOSS = [135,152,96];
+const lightFlecks = [], shore = (x,y) => Math.min(x + 10.3 + 1.15*Math.sin(y*.36), y + 7.1 + .8*Math.sin(x*.44));
+
+// Paint the lake bed in horizontal strokes. The shore is a single continuous contour:
+// moss -> shingle -> submerged stones -> blue-green open water.
+function lakeBed() {
+  pix.fill(PAPER); zb.fill(-1e9);
+  for (let sy=0; sy<H; sy++) for (let sx=0; sx<W; sx++) {
+    const {x,y} = unproject(sx+.5,sy+.5), i=sy*W+sx, grit=hash(sx,sy);
+    const edge=(Math.abs(x/15.8)**6 + Math.abs(y/10.4)**6)**(1/6) + (noise(x*1.4,y*1.4)-.5)*.036;
+    if (edge>1.015 || (edge>.975 && grit<(edge-.975)*25)) continue;
+    const bank=shore(x,y)+(noise(x*1.1,y*1.1)-.5)*.65, patch=noise(x*.37,y*.34);
+    ground[i]=1; zb[i]=(x+y)/R2*COS;
+    if (bank < -.85) {
+      kinds[i]=KIND_GRASS; pix[i]=mixColor(MOSS, [96,119,80], clamp(patch*.88+grit*.27,0,1));
+    } else if (bank < .2) pix[i]=mixColor(GRAVEL,WET, patch*.48+grit*.48);
+    else {
+      kinds[i]=WATER;
+      const depth=clamp((bank-.2)/5.8,0,1), wave=noise(sx*.049,sy*.78), wash=noise(sx*.016,sy*.14);
+      const base=depth<.5?mixColor(SHALLOWS,JADE,depth*2):mixColor(JADE,DEEP,(depth-.5)*1.7);
+      const light=(wave-.5)*10+(wash-.5)*13+(grit-.5)*2;
+      pix[i]=rgb((base&255)+light,(base>>8&255)+light,(base>>16&255)+light*.65);
+      if (bank < 2.3 && grit>.95 && patch>.42) tint(i,.78,.89,.87);
+      if (grit>.994 && wave>.48) lightFlecks.push({sx,sy,seed:grit*4000,len:1+Math.floor(4*patch)});
+    }
+  }
+  groundZ.set(zb); growGrass();
+}
+function branch(a,b,r,s,col) { capsule(a,b,r,s,()=>col,'rough'); }
+// Uneven, layered spruce skirts, with a few sunlit needles on the western face.
+function spruce(x,y,h,seed) {
+  branch([x,y,0],[x,y,h],.21,.07,POST);
+  for(let tier=0;tier<8;tier++) {
+    const z=h*(.22+.095*tier), r=h*(.245-.027*tier);
+    for(let j=0;j<11;j++) {
+      const a=j*TAU/11+tier*1.9, reach=r*(.67+.32*hash(seed+tier,j));
+      const dx=Math.cos(a)*reach,dy=Math.sin(a)*reach;
+      const c=SPRUCE[clamp(Math.floor(1.2-(dx+dy)/(2*r)+hash(j,tier+seed)*1.7),0,3)];
+      branch([x,y,z+h*.12],[x+dx,y+dy,z-h*.045*hash(j,seed)],r*.45,r*.09+.022,c);
+      if(j%4===1) sphere(x+dx*.76,y+dy*.76,z+h*.034,r*.17,NEEDLE,'rough');
+    }
+  }
+  castShadow(x,y,h*.47,h*.17);
+}
+function birch(x,y,h,seed) {
+  const fork=[x+.12,y,h*.42]; branch([x,y,0],fork,.23,.15,PALE);
+  for(let z=.3;z<h*.42;z+=.62) sphere(x+.13,y+.08,z,.12,POST,'solid');
+  for(let j=0;j<7;j++) {
+    const a=j*2.4+seed, span=j===6?0:h*.22;
+    const tx=x+span*Math.cos(a),ty=y+span*Math.sin(a),tz=h*(j===6?.94:.64+.14*hash(j,seed));
+    branch(fork,[tx,ty,tz],.12,.055,PALE);
+    for(let k=0;k<58;k++) {
+      const angle=k*2.4, rad=Math.sqrt(hash(k+seed,j))*h*.16;
+      const px=tx+Math.cos(angle)*rad,py=ty+Math.sin(angle)*rad;
+      const lift=(1-rad/(h*.17))*.7+hash(j+seed,k)*1.15;
+      const tone=clamp(.15+.46*hash(k,j+3)+lift*.26-(px-tx+py-ty)*.12,0,.999);
+      sphere(px,py,tz+lift,.23+hash(k,seed)*.24,pick(AMBER,tone),'rough');
+    }
+  }
+  castShadow(x,y,h*.63,h*.24);
+}
+function banks() {
+  for(let k=0;k<155;k++) {
+    const a=hash(k,41), x=k%2?-14+a*28:-10.3-1.15*Math.sin((a*17-8)*.36), y=k%2?-7.1-.8*Math.sin(x*.44):a*17-8;
+    const px=x+(hash(k,9)-.5)*1.7,py=y+(hash(k,17)-.5)*1.5,r=.07+hash(k,3)**3*.48;
+    sphere(px,py,r*.09,r,pick(ROCK,hash(k,52)),'rough'); castShadow(px,py,.05,r*.9);
+  }
+  spruce(-13.1,-4.1,6.5,72); spruce(-12.1,-7.2,8.2,213);
+  birch(-12.6,1.6,6.2,13); birch(-13.3,6.25,4.3,40);
+  spruce(4.8,-8.9,4.9,101); spruce(7.3,-8.9,6.3,14); birch(10.8,-8.6,3.3,19);
+  // Little clumps of rushes, with cinnamon seed heads.
+  for(const [x,y] of [[-8.9,7.3],[-9.3,-4.8],[2,-6.8],[11,-6.7]]) for(let k=0;k<25;k++) {
+    const xx=x+(hash(k,61)-.5)*1.7, yy=y+(hash(k,83)-.5)*.85, h=.45+hash(k,14)*1.1;
+    const end=[xx+.15+hash(k,12)*.25,yy-.14,h]; branch([xx,yy,0],end,.047,.031,[117,130,74]);
+    if(k%4===0) branch(end,[end[0]+.04,end[1],h+.22],.07,.065,[146,92,58]);
+  }
+}
+const DECK=.65, PLAYER=[-6.7,4.6], PEBBLE=[210,203,172];
+function jetty() {
+  for(const x of [-10.7,-8.4,-6.1]) for(const y of [3.55,5.58]) {
+    box(x-.12,y-.12,0,x+.12,y+.12,.88,POST);
+    castShadow(x,y,DECK,.2);
+  }
+  for(let k=0;k<15;k++) {
+    const x=-12.1+k*.434; box(x,3.46,DECK-.17,x+.408,5.73,DECK,BOARDS[k%3],k);
+    for(const y of [3.67,5.52]) plot(x+.19,y,DECK+.014,rgb(94,82,74));
+  }
+  // A checked picnic cloth and a copper flask left at the shore end.
+  box(-11.45,3.72,DECK,-10.17,4.65,DECK+.04,[187,87,64]);
+  for(let x=-11.45;x<-10.17;x+=.055) for(let y=3.72;y<4.65;y+=.055) {
+    if((Math.floor((x+11.45)*4)%2)+(Math.floor((y-3.72)*4)%2)>1) plot(x,y,DECK+.055,rgb(238,193,140));
+  }
+  branch([-10.9,4.1,.78],[-10.9,4.1,1.19],.14,.14,[180,115,64]); sphere(-10.9,4.1,1.27,.105,PALE,'solid');
+}
+function canoe() {
+  // An open cedar hull: raised tips, a bright gunwale and two little thwarts.
+  const length=2.35, beam=u=>.56*(1-u*u), lip=u=>.42+.32*u**4;
+  const at=(u,v,z)=>[.1+u*length,-5.8+u*.22+v,z];
+  for(let u=-1;u<=1;u+=.016) {
+    const b=beam(u), h=lip(u);
+    for(let v=-b;v<=b;v+=.035) plot(...at(u,v,.12+.14*Math.abs(v)/Math.max(.01,b)),rgb(131,92,65));
+    for(const side of [-1,1]) for(let z=.06;z<=h;z+=.035) {
+      const v=side*b*(.70+.30*z/h), top=z>h-.06;
+      plot(...at(u,v,z),top?rgb(238,181,122):side<0?rgb(202,111,75):rgb(165,79,60));
+    }
+  }
+  for(const u of [-.44,.37]) branch(at(u,-beam(u),.35),at(u,beam(u),.35),.095,.095,BOARDS[1]);
+  branch(at(-.54,-.23,.38),at(.61,.18,.46),.045,.05,PALE);
+  branch(at(.59,.18,.46),at(.87,.24,.52),.105,.085,BOARDS[0]);
+  branch(at(-1,0,.64),[-2.9,-6.52,.24],.031,.031,PALE);
+}
+function lilies() {
+  for(const [xx,yy] of [[-5.9,7.7],[11.5,-4.8]]) for(let k=0;k<10;k++) {
+    const x=xx+(hash(k,10)-.5)*2.9,y=yy+(hash(k,13)-.5)*1.35;
+    const r=.16+hash(k,22)*.16, notch=hash(k,15)*TAU;
+    for(let a=0;a<TAU-.64;a+=.22) for(let s=0;s<r;s+=.045) {
+      plot(x+Math.cos(a+notch)*s,y+Math.sin(a+notch)*s,.06,s<r*.72?rgb(119,155,115):rgb(92,138,111));
+    }
+    if(k===3 || k===8) {
+      for(let j=0;j<5;j++) sphere(x+.083*Math.cos(j*1.26),y+.083*Math.sin(j*1.26),.15,.09,[236,194,177],'solid');
+      plot(x,y,.245,rgb(255,215,141));
+    }
+  }
+}
+// Reflect actual scene pixels across the surface, breaking the silhouettes into short strokes.
+function reflections() {
+  const src=pix.slice(), depth=new Float32Array(W*H).fill(-1e9);
+  for(let sy=0;sy<H;sy++) for(let sx=0;sx<W;sx++) {
+    const i=sy*W+sx; if(zb[i]===groundZ[i]) continue;
+    const z=zb[i]*SIN-(sy+.5-OY)/S*COS; if(z<.05) continue;
+    const ry=Math.round(sy+2*z*S*COS); if(ry>=H) continue;
+    const jitter=Math.round((noise(sx*.047,ry*.65)-.5)*(1.2+z*.63)), j=ry*W+sx+jitter;
+    if(kinds[j]!==WATER || zb[j]!==groundZ[j] || depth[j]>zb[i] || hash(ry,7)>.92) continue;
+    depth[j]=zb[i]; const a=src[i],b=src[j], t=.33+.19*noise(sx*.09,ry*.8);
+    pix[j]=rgb(lerp(b&255,a&255,t),lerp(b>>8&255,a>>8&255,t),lerp(b>>16&255,a>>16&255,t));
+  }
+}
+function bake() {
+  lakeBed(); banks(); jetty(); canoe(); lilies(); bakeOcclusion(); staticShadow.set(shadowMask); applyShadows(groundZ);
+  reflections(); bakedPix.set(pix); bakedZ.set(zb);
+}
+
+/* Spin pays for each rebound. A tap on the ripple reduces the cost of that one
+   rebound; an untouched stone keeps skipping until its launch spin runs out. */
+const DRAG=.235, TIMED_DRAG=.10, LATE=.14, HOME_YAW=-.49;
+const SWEET_LOW=.55, SWEET_HIGH=.76;
+const G={phase:'ready',time:0,used:0,best:0,count:0,yaw:HOME_YAW,force:0,spin:0,arc:null,follow:0,rings:[],cool:0};
+let lakeRecord=0;
+try { lakeRecord=Math.max(0,Number(localStorage.getItem('stone-skipper-best'))||0); } catch {}
+const stage=$('stage'), replay=$('replay');
+function scoreHud() {
+  $('number').textContent=`${Math.min(5,G.used+(G.phase==='ready'||G.phase==='wind'?1:0))}/5`;
+  $('skips').textContent=G.count; $('best').textContent=G.best; $('record').textContent=lakeRecord;
+  replay.hidden=G.phase!=='over';
+  stage.setAttribute('aria-label',G.phase==='wind'?'Aim and release to throw':G.phase==='flight'?'Tap at a ripple for extra skips':G.phase==='over'?'Start a new round':'Drag back to aim, or use Left and Right and hold Space');
+}
+function reset() {
+  Object.assign(G,{phase:'ready',used:0,best:0,count:0,yaw:HOME_YAW,force:0,arc:null,rings:[],cool:0,follow:0});
+  scoreHud(); $('message').textContent='Five stones ready.';
+}
+const windowFor=()=>Math.max(.13,.21-G.count*.007);
+function spinFor(f) {
+  if(f<SWEET_LOW) return 1.12*clamp((f-.13)/(SWEET_LOW-.13),0,1);
+  return lerp(1.12,.55,clamp((f-SWEET_HIGH)/(1-SWEET_HIGH),0,1));
+}
+function onDeck(x,y) { return x>=-12.1 && x<=-5.61 && y>=3.46 && y<=5.73; }
+function openWater(x,y) {
+  const p=project(x,y,0), ix=Math.floor(p.sx), iy=Math.floor(p.sy);
+  if(ix<0 || iy<0 || ix>=W || iy>=H || kinds[iy*W+ix]!==WATER || onDeck(x,y)) return false;
+  const u=(x-.1)/2.35; // The moored canoe occupies part of the shallows.
+  return Math.abs(u)>1 || Math.abs(y+5.8-u*.22)>.56*(1-u*u);
+}
+// Walk the painted lake mask up to the first obstruction. Only the launch may
+// cross the jetty before entering open water. The preview uses this same arc.
+function lakeArc(x,y,z,range,duration,height) {
+  const vx=Math.cos(G.yaw), vy=Math.sin(G.yaw), steps=Math.ceil(range/.12);
+  let wet=0;
+  for(let k=1;k<=steps;k++) {
+    const d=range*k/steps, px=x+d*vx, py=y+d*vy;
+    if(openWater(px,py)) wet=d;
+    else if(!z || wet || !onDeck(px,py)) break;
+  }
+  if(wet<.16) return null;
+  const portion=wet/range;
+  return {x,y,z,dx:wet*vx,dy:wet*vy,duration:Math.max(.12,duration*portion),height:height*portion,
+    shoreEnd:portion<.9999,t:0,timed:false,splash:null,lateRipple:null};
+}
+function firstArc(hand) {
+  const f=G.force;
+  return lakeArc(...hand,2.45+9.4*f**1.4,.48+.59*f,.28+.78*f*f);
+}
+function position(a,t) {
+  const u=clamp(t/a.duration,0,1);
+  return [a.x+a.dx*u,a.y+a.dy*u,(1-u)*a.z+4*a.height*u*(1-u)+.07];
+}
+function launch() {
+  const arc=firstArc(thrower(()=>{}));
+  if(!arc) { cancel(); return; }
+  G.arc=arc; G.phase='flight'; G.used++; G.count=0; G.follow=.42; G.spin=spinFor(G.force);
+  scoreHud(); tone(290,440,.085,.045);
+}
+function finish() {
+  G.arc=null; G.cool=.42; G.phase=G.used===5?'over':'between';
+  const skips=n=>`${n} skip${n===1?'':'s'}`;
+  if(G.best>lakeRecord) {
+    lakeRecord=G.best;
+    try { localStorage.setItem('stone-skipper-best',String(lakeRecord)); } catch {}
+  }
+  scoreHud(); $('message').textContent=G.phase==='over'?`Round complete. Best throw: ${skips(G.best)}.`:`Stone ${G.used}: ${skips(G.count)}.`;
+  tone(220,86,.21,.09);
+}
+function land() {
+  const a=G.arc,{x,y}=a.splash, cost=a.timed?TIMED_DRAG:DRAG;
+  if(a.shoreEnd) { finish(); return; }
+  if(G.spin+1e-8<cost) {
+    // One last chance to catch the final ripple, without holding up normal bounces.
+    if(G.spin+1e-8<TIMED_DRAG || a.t>a.duration+LATE) finish();
+    return;
+  }
+  G.spin-=cost;
+  const next=lakeArc(x,y,0,.64+2.85*G.force**2+.48*G.spin,Math.max(.32,.74*.91**G.count),.38+.58*G.spin+.23*G.force);
+  if(!next) { finish(); return; }
+  G.count++; G.best=Math.max(G.best,G.count); scoreHud();
+  a.splash.clean=a.timed;
+  const note=[392,440,523,587,659][(G.count-1)%5]*(G.count>5?1.25:1);
+  tone(note*.72,note,.105,.11); if(a.timed) tone(note*1.51,note*1.5,.16,.037);
+  G.arc=next;
+  if(!a.timed) G.arc.lateRipple=a.splash;
+}
+function press() {
+  if(G.cool>0) return;
+  if(G.phase==='over') reset();
+  if(G.phase==='ready'||G.phase==='between') {
+    G.phase='wind'; G.force=0; scoreHud();
+  } else if(G.phase==='flight') {
+    const a=G.arc;
+    if(a.lateRipple && a.t<=LATE) {
+      // The stone is already airborne. Credit the same spin saving as a pre-contact tap.
+      a.lateRipple.clean=true; a.lateRipple=null; G.spin+=DRAG-TIMED_DRAG;
+      tone(660,784,.12,.047);
+    } else if(!a.timed && a.t>=a.duration-windowFor() && a.t<=a.duration+LATE) {
+      a.timed=true;
+      if(a.splash) land();
+    }
+  }
+}
+function update(dt) {
+  G.time+=dt; G.cool=Math.max(0,G.cool-dt); G.follow=Math.max(0,G.follow-dt);
+  G.rings.forEach(r=>r.age+=dt); G.rings=G.rings.filter(r=>r.age<1.45);
+  if(G.phase==='wind' && !pull) G.force=clamp(G.force+dt/.98,0,1);
+  if(G.phase!=='flight') return;
+  const a=G.arc; a.t+=dt;
+  if(a.t<a.duration) return;
+  if(!a.splash) {
+    const [x,y]=position(a,a.duration);
+    a.splash={x,y,age:0,clean:false}; G.rings.push(a.splash);
+  }
+  land();
+}
+
+/* Surface marks stay on the lake; the flying stone is drawn last against its shadow. */
+const FOAM=rgb(214,240,219), GOLD=rgb(255,216,125), HALO=rgb(41,86,96), MIST=rgb(143,203,196);
+function ring(sx,sy,r,col,broken=0) {
+  for(let i=0,n=Math.ceil(r*7);i<n;i++) {
+    if(broken && (i+3)%11<broken) continue;
+    const a=i*TAU/n, ix=Math.round(sx+Math.cos(a)*r),iy=Math.round(sy+Math.sin(a)*r*.48), j=iy*W+ix;
+    if(kinds[j]===WATER && zb[j]===groundZ[j]) pix[j]=col;
+  }
+}
+function drawRipples() {
+  for(const r of G.rings) {
+    const p=project(r.x,r.y,0), age=r.age;
+    ring(p.sx,p.sy,1.5+age*10,age<.24?(r.clean?GOLD:FOAM):MIST,Math.floor(age*4));
+    if(age>.16 && age<1) ring(p.sx,p.sy,1+(age-.16)*7,MIST,3);
+    if(age<.34) for(let k=0;k<5;k++) {
+      const a=k*2.4; const q=project(r.x+Math.cos(a)*age*2,r.y+Math.sin(a)*age*2,age*(.34-age)*19);
+      drawDots([[q.sx,q.sy]],FOAM);
+    }
+  }
+}
+const COAT={shirt:[201,92,54],stripe:[218,114,63],legs:[61,72,80],skin:[215,163,116],hair:[70,53,48]};
+function thrower(addBone) {
+  const w=G.phase==='wind'?G.force:0, f=Math.sin(Math.PI*clamp(G.follow/.42,0,1));
+  return figure(...PLAYER,G.yaw-w*.37+f*.29,{z:DECK,scale:1.03,stance:.29,crouch:.18+w*.34,lean:.13+f*.36,armR:.12-w*1.4+f*1.82,armL:.24+w*.35},COAT,addBone);
+}
+function player() {
+  const hand=thrower(dynamicAdd);
+  if(G.phase==='wind') sphere(...hand,.16,PEBBLE,'solid');
+  for(let k=0;k<Math.max(0,5-G.used-(G.phase==='wind'?1:0));k++) {
+    sphere(-8.68+k*.32,5.28+Math.sin(k)*.13,DECK+.085,.147,PEBBLE,'rough');
+  }
+  return hand;
+}
+function drawStone(a) {
+  const remain=a.duration-a.t, target=project(a.x+a.dx,a.y+a.dy,0), active=Math.abs(remain)<=windowFor();
+  const radius=4+clamp(remain/a.duration,0,1)*8;
+  if(!a.shoreEnd && G.spin+1e-8>=TIMED_DRAG) {
+    ring(target.sx,target.sy,radius+1,HALO,2); ring(target.sx,target.sy,radius,active||a.timed?GOLD:FOAM,active?0:3);
+  }
+  const [x,y,z]=position(a,a.t),sh=project(x,y,0),p=project(x,y,z);
+  drawDots([[sh.sx-1,sh.sy],[sh.sx,sh.sy],[sh.sx+1,sh.sy]],HALO);
+  for(let j=3;j>0;j--) { const trail=project(...position(a,Math.max(0,a.t-j*.018))); drawDots([[trail.sx,trail.sy]],j===1?FOAM:MIST); }
+  const marks=[[p.sx-2,p.sy],[p.sx-1,p.sy],[p.sx,p.sy],[p.sx+1,p.sy],[p.sx+2,p.sy-1]];
+  drawDots(marks.map(([x,y])=>[x,y+1]),HALO); drawDots(marks,FOAM); drawDots([[p.sx-1,p.sy-1],[p.sx,p.sy-1]],GOLD);
+}
+function draw() {
+  pix.set(bakedPix); zb.set(bakedZ); const breeze=STILL?0:Math.floor(G.time*8)/8;
+  for(const g of lightFlecks) {
+    if(Math.sin(breeze*.95+g.seed)<.29) continue;
+    for(let j=0;j<g.len;j++) { const i=g.sy*W+g.sx+j; if(kinds[i]===WATER && zb[i]===groundZ[i]) tint(i,1.19,1.12,1.08); }
+  }
+  drawTufts(breeze); drawRipples(); const hand=player(); flushShadows(); applyShadows(groundZ); shadeEdges();
+  if(G.arc) drawStone(G.arc);
+  if(G.phase==='wind' && G.force>0) drawAim(hand);
+  ctx.putImageData(image,0,0);
+}
+function drawAim(hand) {
+  const a=firstArc(hand), f=G.force;
+  if(!a) { // No water in reach: mark the blocked direction without spending a stone.
+    const p=project(hand[0]+2*Math.cos(G.yaw),hand[1]+2*Math.sin(G.yaw),.7);
+    drawDots([[-2,-2],[-1,-1],[0,0],[1,1],[2,2],[-2,2],[-1,1],[1,-1],[2,-2]].map(([x,y])=>[p.sx+x,p.sy+y]),FOAM);
+    return;
+  }
+  const tip=f>SWEET_HIGH?rgb(255,159,99):f>=SWEET_LOW?GOLD:FOAM;
+  const n=Math.ceil(Math.hypot(a.dx,a.dy)*1.45)+2;
+  for(let i=1;i<n;i++) {
+    const p=project(...position(a,a.duration*i/n));
+    drawDots([[p.sx,p.sy+1]],HALO); drawDots([[p.sx,p.sy]],i/n>.6?tip:MIST);
+  }
+  const p=project(a.x+a.dx,a.y+a.dy,0);
+  ring(p.sx,p.sy,5,HALO); ring(p.sx,p.sy,4,tip); drawDots([[p.sx,p.sy]],tip);
+}
+
+let audio=null, muted=false, owner=null, pull=null;
+function wakeSound() {
+  if(muted) return; const AC=window.AudioContext||window.webkitAudioContext;
+  if(!audio && AC) audio=new AC(); if(audio?.state==='suspended') audio.resume().catch(()=>{});
+}
+function tone(from,to,d,volume) {
+  if(muted || audio?.state!=='running') return;
+  const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime;
+  o.type='sine'; o.frequency.setValueAtTime(from,t); o.frequency.exponentialRampToValueAtTime(to,t+d*.42);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(volume,t+.009); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t+d+.01);
+}
+function blocked() { return document.hidden || $('pp-rules').open || !$('pp-list').hidden; }
+function begin(id) { if(owner!==null || blocked()) return; owner=id; wakeSound(); press(); }
+function end(id) {
+  if(owner!==id) return;
+  if(G.phase==='wind') {
+    if(blocked() || G.force===0) cancel(); else launch();
+  }
+  owner=null; pull=null;
+}
+function cancel() {
+  owner=null; pull=null;
+  if(G.phase==='wind') { G.phase=G.used?'between':'ready'; G.force=0; scoreHud(); }
+}
+// Strength comes from screen distance (equally easy in each direction). To aim,
+// unproject the reversed screen vector so the stone follows it on the lake plane.
+function steer(e) {
+  if(!pull || owner!==e.pointerId || G.phase!=='wind') return;
+  const dx=pull.x-e.clientX, dy=pull.y-e.clientY, length=Math.hypot(dx,dy);
+  G.force=clamp((length-5)/(pull.full-5),0,1);
+  if(G.force>0) {
+    const p=unproject(OX+dx,OY+dy);
+    G.yaw=Math.atan2(p.y,p.x);
+  }
+}
+stage.addEventListener('pointerdown',e=>{
+  if(e.button!==0 || !e.isPrimary || owner!==null || blocked()) return;
+  e.preventDefault(); stage.setPointerCapture(e.pointerId); begin(e.pointerId);
+  if(G.phase==='wind') pull={x:e.clientX,y:e.clientY,full:clamp(canvas.getBoundingClientRect().width*.22,65,140)};
+});
+stage.addEventListener('pointermove',steer);
+stage.addEventListener('pointerup',e=>{ steer(e); end(e.pointerId); });
+stage.addEventListener('lostpointercapture',e=>{if(owner===e.pointerId) cancel();});
+stage.addEventListener('pointercancel',e=>{if(owner===e.pointerId) cancel();});
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+stage.addEventListener('click',e=>{ // Assistive activation without a pointer: activate again to release.
+  if(e.detail===0 && !blocked()) { if(owner==='activate') end('activate'); else { begin('activate'); if(G.phase!=='wind') end('activate'); } }
+});
+replay.addEventListener('click',()=>{reset();stage.focus({preventScroll:true});});
+document.addEventListener('keydown',e=>{
+  if(blocked() || (e.target.closest('a,button,dialog') && !stage.contains(e.target))) return;
+  if(['ArrowLeft','ArrowRight'].includes(e.code) && !pull && ['wind','ready','between'].includes(G.phase)) {
+    e.preventDefault(); G.yaw+=e.code==='ArrowLeft'?-.095:.095; return;
+  }
+  if(!['Space','Enter'].includes(e.code)) return;
+  e.preventDefault(); if(!e.repeat) begin(e.code);
+});
+document.addEventListener('keyup',e=>end(e.code));
+$('mute').addEventListener('click',()=>{ muted=!muted; $('mute').textContent=muted?'sound off':'sound on'; $('mute').setAttribute('aria-pressed',String(muted)); });
+addEventListener('blur',cancel); document.addEventListener('visibilitychange',cancel);
+function resize() {
+  const area=$('stage'), dpr=devicePixelRatio||1, k=Math.min(area.clientWidth/W,area.clientHeight/253);
+  const scale=k*dpr<1?k:Math.floor(k*dpr)/dpr;
+  canvas.style.width=W*scale+'px'; canvas.style.height=H*scale+'px';
+}
+let last=performance.now();
+function frame(now) {
+  if(!blocked()) { update(Math.min(.05,(now-last)/1000)); draw(); } else if(owner!==null) cancel();
+  last=now; requestAnimationFrame(frame);
+}
+bake(); reset(); resize(); draw(); addEventListener('resize',resize); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
