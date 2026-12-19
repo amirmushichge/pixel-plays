@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ding Ding: Drive the Hong Kong tram and stop for passengers · Pixel Plays</title>
+<!-- PP-SEO -->
+<meta name="description" content="A double-decker Hong Kong tram on a tong lau street. Hold to speed up, release to brake, and stop at the yellow line for five sets of waiting passengers. Free to play in your browser. Made by Tommy Sze on the Pixel Plays engine.">
+<link rel="canonical" href="https://pixelplays.games/ding-ding/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pixel Plays">
+<meta property="og:title" content="Ding Ding · Pixel Plays">
+<meta property="og:description" content="Drive the Hong Kong tram and stop for passengers.">
+<meta property="og:url" content="https://pixelplays.games/ding-ding/">
+<meta property="og:image" content="https://pixelplays.games/img/ding-ding-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Ding Ding","url":"https://pixelplays.games/ding-ding/","description":"A double-decker Hong Kong tram on a tong lau street. Hold to speed up, release to brake, and stop at the yellow line for five sets of waiting passengers.","image":"https://pixelplays.games/img/ding-ding-og.png","genre":"Casual","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"license":"https://opensource.org/licenses/MIT","author":[{"@type":"Person","name":"Tommy Sze","url":"https://github.com/tommys"}],"isPartOf":{"@type":"WebSite","name":"Pixel Plays","url":"https://pixelplays.games/"},"playMode":"SinglePlayer"}</script>
+<!-- /PP-SEO -->
+<style>
+  :root { --ink: #1c1b19; --muted: #8b877f; --paper: #fff; --tram: #1e6e4a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--paper); color: var(--ink); }
+  body { font: 13px/1.35 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  canvas { display: block; image-rendering: pixelated; touch-action: none; cursor: pointer; outline: none; }
+  .hud { position: fixed; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); display: flex; justify-content: space-between; gap: 16px; pointer-events: none; }
+  #scores { position: fixed; top: max(14px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); display: grid; gap: 2px; pointer-events: none; color: var(--tram); }
+  #bottom { bottom: max(14px, env(safe-area-inset-bottom)); align-items: flex-end; }
+  .team { display: flex; align-items: center; gap: 8px; }
+  .team b { font-size: 16px; font-weight: 600; min-width: 1ch; font-variant-numeric: tabular-nums; }
+  .dots { display: flex; gap: 3px; }
+  .dots i { width: 6px; height: 6px; background: currentColor; }
+  .dots i.off { opacity: .16; }
+  #status { color: var(--muted); }
+  button { pointer-events: auto; font: inherit; color: var(--muted); background: none; border: 0; padding: 10px; margin: -10px; cursor: pointer; }
+  button:hover, button:focus-visible { color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" tabindex="0" aria-label="Ding Ding tram. Hold to speed up, release to brake, and stop at the tram stop."></canvas></div>
+<div id="scores">
+  <div class="team"><b id="score">0</b><span class="dots" id="stops"></span></div>
+</div>
+<div class="hud" id="bottom">
+  <div id="status" role="status" aria-live="polite"></div>
+  <button id="mute" type="button" aria-pressed="false">sound on</button>
+</div>
+<script src="../shell.js"></script>
+<script>
+PixelPlays.mount({
+  id: 'ding-ding',
+  rules: [
+    'Ding ding! You are driving a Hong Kong tram. Passengers are waiting at the stop.',
+    'Hold to speed up. Release to brake.',
+    'Stop with the middle of the tram at the yellow stop line. The closer, the more points.',
+    'Five stops. A perfect stop scores 100. Overshoot the street and the passengers walk home.',
+  ],
+  credits: [
+    ['Game by', 'Tommy Sze', 'https://github.com/tommys'],
+    ['Engine by', 'AmirMushich', 'https://x.com/AmirMushich'],
+  ],
+  song: {
+    bpm: 112, meter: 4, bars: 4,
+    parts: [
+      { instrument: 'whistle', gain: .16, notes: PixelPlays.melody(['E5 G5 A5 G5', 'E5:2 D5 E5', 'G5 A5 C6 A5', 'G5:3 r']) },
+      { instrument: 'bass', gain: .16, notes: [[0, 2, 40], [2, 2, 47], [4, 2, 45], [6, 2, 47], [8, 2, 40], [10, 2, 47], [12, 2, 43], [14, 2, 47]] },
+      { instrument: 'block', gain: .1, notes: [[0, .5, 76], [2, .5, 76], [4, .5, 76], [6, .5, 76], [8, .5, 76], [10, .5, 76], [12, .5, 76], [14, .5, 76]] },
+    ],
+  },
+});
+</script>
+<script>window.PP_SCENE = { originY: 26, shadowX: 1.3, shadowY: -.12 };</script>
+<script src="../engine.js"></script>
+<script>
+'use strict';
+
+const pristinePix = new Uint32Array(W * H);
+
+const TRACK_Y = .6, START_X = -11.5, END_X = 13.5;
+const ACCEL = 3.4, BRAKE = 4.6, MAX_SPEED = 7.2, STOPS = 5;
+const TRAM_GREEN = [30, 110, 74], TRAM_CREAM = [240, 232, 205], GLASS = [148, 186, 196];
+const ASPHALT = [[86, 88, 94], [96, 98, 104], [106, 108, 112], [116, 117, 120]];
+const PAVE = [[196, 188, 172], [206, 198, 182], [216, 208, 192], [226, 218, 202]];
+const PEOPLE = [
+  { shirt: [188, 60, 44], stripe: [240, 232, 214], legs: [48, 47, 58], hair: [38, 28, 24], skin: [222, 170, 132] },
+  { shirt: [40, 72, 110], stripe: [226, 228, 224], legs: [84, 72, 58], hair: [24, 22, 22], skin: [196, 146, 110] },
+  { shirt: [232, 168, 52], stripe: [250, 244, 224], legs: [52, 64, 52], hair: [60, 40, 30], skin: [232, 182, 140] },
+  { shirt: [140, 84, 140], stripe: [240, 224, 240], legs: [44, 44, 66], hair: [30, 26, 30], skin: [210, 158, 120] },
+];
+
+function groundColor(x, y, ix, iy, i) {
+  const edge = Math.pow(Math.pow(Math.abs(x) / 16.4, 4) + Math.pow(Math.abs(y) / 7.6, 4), .25);
+  const rough = edge + (noise(x * 1.3, y * 1.3) - .5) * .13;
+  if (rough > 1.04) return 0;
+  if (rough > .93 && hash(ix, iy) < (rough - .93) / .11) return 0;
+  const fine = hash(ix, iy);
+  // tram rails and sleepers
+  if (Math.abs(Math.abs(y - TRACK_Y) - .5) < .07) return rgb(150, 154, 158);
+  if (Math.abs(y - TRACK_Y) < .62 && ((x * 2) % 1 + 1) % 1 < .34) return rgb(74, 66, 58);
+  // road
+  if (y > -2.1 && y < 2.3) {
+    if (Math.abs(y - 2.05) < .09 && ((x % 2) + 2) % 2 < 1.1) return rgb(238, 226, 180);
+    const v = .45 + (noise(x * .8, y * .9) - .5) * .8 + (fine - .5) * .3;
+    return rgb(...ASPHALT[clamp(Math.floor(v * 4 + (bayerAt(ix, iy) - .5) * .6), 0, 3)]);
+  }
+  // pavement with tile seams, both sides of the road
+  const seam = Math.abs(((x % 1.6) + 1.6) % 1.6) < .05 || Math.abs(((y % 1.6) + 1.6) % 1.6) < .05;
+  const v = .5 + (noise(x * .7, y * .8) - .5) * .6 + (fine - .5) * .25;
+  const c = PAVE[clamp(Math.floor(v * 4 + (bayerAt(ix, iy) - .5) * .6), 0, 3)];
+  return seam ? rgb(c[0] * .82, c[1] * .82, c[2] * .82) : rgb(...c);
+}
+
+function building(x0, x1, height, wall, sign, seed) {
+  const y0 = -6.4, y1 = -2.3;
+  box(x0, y0, 0, x1, y1, height, wall, seed);
+  // windows on the street face
+  for (let z = 1.1; z < height - .7; z += 1.25) {
+    for (let x = x0 + .55; x < x1 - .7; x += 1.15) {
+      if (hash(x * 3 + seed, z * 5) < .18) continue;
+      box(x, y1, z, x + .62, y1 + .07, z + .78, [52, 72, 84], seed + x | 0);
+      if (hash(x * 7, z * 3 + seed) < .4) box(x + .08, y1 + .07, z - .34, x + .54, y1 + .3, z - .04, [214, 216, 214], seed);
+    }
+  }
+  // shopfront, awning and a vertical neon sign
+  box(x0 + .3, y1, .15, x1 - .3, y1 + .08, 1.05, [70, 62, 58], seed + 9);
+  box(x0 + .2, y1, 1.08, x1 - .2, y1 + .85, 1.2, sign, seed + 11);
+  const sx = x0 + .45 + hash(seed, 3) * (x1 - x0 - 1.1);
+  box(sx, y1 + .55, 1.7, sx + .42, y1 + .72, Math.min(height - .4, 4.6), sign, seed + 13);
+  box(sx + .1, y1 + .72, 2.1, sx + .32, y1 + .78, Math.min(height - .7, 4.2), [250, 246, 230], seed + 15);
+}
+
+function bake() {
+  zb.fill(-1e9);
+  pix.fill(rgb(255, 255, 255));
+  for (let iy = 0; iy < H; iy++) for (let ix = 0; ix < W; ix++) {
+    const g = unproject(ix + .5, iy + .5), i = iy * W + ix, c = groundColor(g.x, g.y, ix, iy, i);
+    if (!c) continue;
+    pix[i] = c; ground[i] = 1;
+    zb[i] = (g.x + g.y) / R2 * COS;
+  }
+  groundZ.set(zb);
+
+  building(-15.5, -9.5, 5.6, [214, 178, 150], [198, 52, 72], 3);
+  building(-9.2, -3.4, 7.0, [188, 204, 198], [24, 138, 140], 7);
+  building(-3.1, 2.8, 6.2, [226, 196, 164], [232, 140, 36], 11);
+  building(3.1, 8.6, 7.6, [202, 188, 206], [198, 52, 120], 17);
+  building(8.9, 15.2, 5.9, [210, 200, 176], [52, 110, 170], 23);
+
+  // overhead wire and its poles
+  for (const px of [-12, -4, 4, 12]) {
+    capsule([px, 2.55, 0], [px, 2.55, 4.35], .07, .05, () => [70, 72, 76], 'solid');
+    capsule([px, 2.55, 4.3], [px, TRACK_Y, 4.3], .035, .035, () => [70, 72, 76], 'solid');
+    castShadow(px, 2.55, 2.2, .16);
+  }
+  for (let x = -15; x <= 15; x += .12) plot(x, TRACK_Y, 4.3, rgb(60, 62, 66));
+
+  growTree(-13.6, 3.9, .85, 340, 5);
+  growTree(13.8, 4.1, .75, 300, 9);
+  // a cha chaan teng table and stools on the pavement
+  box(-6.4, 3.4, .72, -5.2, 4.4, .8, [220, 214, 200], 31);
+  for (const [sx, sy] of [[-6.7, 3.8], [-4.9, 3.8], [-5.8, 4.75]]) box(sx, sy, 0, sx + .42, sy + .42, .48, [198, 52, 72], 33);
+  castShadow(-5.8, 3.9, .8, .8);
+
+  bakeOcclusion();
+  staticShadow.set(shadowMask);
+  applyShadows(groundZ);
+  pristinePix.set(pix);
+  bakedPix.set(pix);
+  bakedZ.set(zb);
+}
+
+/* ---------- game state ---------- */
+const G = {
+  phase: 'ready', time: 0, timer: 0, holding: false,
+  tramX: START_X, speed: 0, stopX: 2, stopIndex: 0, score: 0,
+  passengers: [], boardT: 0, lastPoints: 0, status: '',
+};
+const nodes = {
+  score: document.getElementById('score'),
+  stops: document.getElementById('stops'),
+  status: document.getElementById('status'),
+};
+function renderHud() {
+  nodes.score.textContent = G.score;
+  if (nodes.stops.children.length !== STOPS) nodes.stops.innerHTML = '<i></i>'.repeat(STOPS);
+  [...nodes.stops.children].forEach((el, k) => el.classList.toggle('off', k < G.stopIndex));
+}
+function setStatus(text) {
+  if (text === G.status) return;
+  G.status = text;
+  nodes.status.textContent = text;
+}
+function newStop() {
+  G.tramX = START_X;
+  G.speed = 0;
+  G.holding = false;
+  G.stopX = -3.5 + Math.random() * 11;
+  G.passengers = [0, 1, 2].map(k => ({
+    x: G.stopX - .9 + k * .85 + (Math.random() - .5) * .3,
+    y: 3.05 + (k % 2) * .45,
+    palette: PEOPLE[(G.stopIndex + k) % PEOPLE.length],
+    phase: Math.random() * 6.28,
+  }));
+  G.phase = 'ready';
+  renderHud();
+  setStatus('hold to go · stop ' + (G.stopIndex + 1) + ' of ' + STOPS);
+}
+function resetGame() {
+  G.score = 0;
+  G.stopIndex = 0;
+  newStop();
+}
+function judge() {
+  const d = Math.abs(G.tramX - G.stopX);
+  G.lastPoints = d <= .35 ? 100 : d <= .9 ? 70 : d <= 1.8 ? 40 : d <= 3 ? 15 : 0;
+  G.score += G.lastPoints;
+  G.phase = 'boarding';
+  G.boardT = 0;
+  renderHud();
+  sound('ding');
+  setTimeout(() => sound('ding'), 180);
+  const word = G.lastPoints === 100 ? 'perfect stop' : G.lastPoints >= 70 ? 'lovely stop' :
+    G.lastPoints >= 40 ? 'close enough' : G.lastPoints > 0 ? 'a long walk' : 'missed the stop';
+  setStatus(word + ' · +' + G.lastPoints);
+}
+function update(dt) {
+  G.time += dt;
+  if (G.phase === 'ready' || G.phase === 'run') {
+    if (G.holding) {
+      G.phase = 'run';
+      G.speed = Math.min(MAX_SPEED, G.speed + ACCEL * dt);
+    } else if (G.phase === 'run') {
+      G.speed = Math.max(0, G.speed - BRAKE * dt);
+    }
+    G.tramX += G.speed * dt;
+    if (G.phase === 'run' && G.tramX > END_X) { G.speed = 0; judge(); }
+    else if (G.phase === 'run' && !G.holding && G.speed === 0 && G.tramX > START_X + .2) judge();
+  } else if (G.phase === 'boarding') {
+    G.boardT += dt;
+    if (G.boardT > 1.6) {
+      G.stopIndex++;
+      if (G.stopIndex >= STOPS) {
+        G.phase = 'over';
+        G.timer = 0;
+        renderHud();
+        const grade = G.score >= 450 ? 'tram master' : G.score >= 350 ? 'smooth driving' :
+          G.score >= 220 ? 'getting there' : 'the passengers are dizzy';
+        setStatus(G.score + ' / 500 · ' + grade + ' · tap to play again');
+      } else newStop();
+    }
+  } else if (G.phase === 'over') {
+    G.timer += dt;
+  }
+}
+
+/* ---------- drawing ---------- */
+function drawTram() {
+  const x = G.tramX, y0 = TRACK_Y - .78, y1 = TRACK_Y + .78, x0 = x - 2.3, x1 = x + 2.3;
+  const bob = G.speed > .2 ? Math.sin(G.time * 22) * .012 * Math.min(1, G.speed / 4) : 0;
+  // wheels and skirt
+  for (const wx of [x - 1.55, x + 1.55]) for (const wy of [y0 + .18, y1 - .18]) {
+    sphere(wx, wy, .3, .3, [40, 40, 44], 'solid');
+  }
+  box(x0, y0, .32 + bob, x1, y1, .62 + bob, [34, 84, 58], 41);
+  // lower and upper decks with a cream band between
+  box(x0, y0, .62 + bob, x1, y1, 1.52 + bob, TRAM_GREEN, 43);
+  box(x0, y0, 1.52 + bob, x1, y1, 1.72 + bob, TRAM_CREAM, 45);
+  box(x0, y0, 1.72 + bob, x1, y1, 2.62 + bob, TRAM_GREEN, 47);
+  box(x0 - .08, y0 - .06, 2.62 + bob, x1 + .08, y1 + .06, 2.82 + bob, [226, 220, 202], 49);
+  // windows along the street side, both decks
+  for (let k = 0; k < 5; k++) {
+    const wx = x0 + .32 + k * .92;
+    box(wx, y1, .92 + bob, wx + .66, y1 + .05, 1.42 + bob, GLASS, 51 + k);
+    box(wx, y1, 2.02 + bob, wx + .66, y1 + .05, 2.52 + bob, GLASS, 61 + k);
+  }
+  // destination box and headlamp on the front
+  box(x1, TRACK_Y - .42, 2.05 + bob, x1 + .06, TRACK_Y + .42, 2.5 + bob, [250, 244, 220], 71);
+  sphere(x1 + .04, TRACK_Y, 1.15 + bob, .13, [250, 220, 120], 'gloss');
+  // pantograph up to the wire
+  capsule([x - .7, TRACK_Y, 2.82 + bob], [x, TRACK_Y, 3.6], .035, .035, () => [50, 52, 56], 'solid');
+  capsule([x + .7, TRACK_Y, 2.82 + bob], [x, TRACK_Y, 3.6], .035, .035, () => [50, 52, 56], 'solid');
+  capsule([x - .45, TRACK_Y, 4.28], [x + .45, TRACK_Y, 4.28], .035, .035, () => [50, 52, 56], 'solid');
+  capsule([x, TRACK_Y, 3.6], [x, TRACK_Y, 4.28], .03, .03, () => [50, 52, 56], 'solid');
+  for (let t = -2; t <= 2; t += .5) castShadow(x + t, TRACK_Y, 1.6, .85);
+}
+function drawStop() {
+  // yellow stop line across the pavement edge and a stop sign
+  for (let y = 1.7; y <= 3.1; y += .09) plot(G.stopX, y, .02, rgb(240, 196, 40));
+  capsule([G.stopX + 1.15, 2.7, 0], [G.stopX + 1.15, 2.7, 2.5], .05, .04, () => [70, 72, 76], 'solid');
+  box(G.stopX + .82, 2.62, 2.05, G.stopX + 1.48, 2.78, 2.62, TRAM_GREEN, 81);
+  box(G.stopX + .94, 2.78, 2.2, G.stopX + 1.36, 2.82, 2.47, [250, 246, 230], 83);
+  castShadow(G.stopX + 1.15, 2.7, 1.4, .3);
+  const p = project(G.stopX, 2.35, 0);
+  drawArrow(p.sx, p.sy - 16, G.time);
+}
+function draw() {
+  pix.set(bakedPix);
+  zb.set(bakedZ);
+  pendingShadows.length = 0;
+  drawStop();
+  // passengers wait, then shuffle towards the tram once it stops
+  for (const person of G.passengers) {
+    let px = person.x, py = person.y;
+    if (G.phase === 'boarding' && G.lastPoints > 0) {
+      const t = ease(clamp(G.boardT / 1.1, 0, 1));
+      px = lerp(person.x, G.tramX + .4, t);
+      py = lerp(person.y, TRACK_Y + 1.05, t);
+      if (t >= 1) continue;
+    }
+    const hop = G.phase === 'boarding' && G.lastPoints === 100 ? Math.abs(Math.sin(G.time * 9 + person.phase)) * .14 : 0;
+    figure(px, py, Math.PI * 1.25, {
+      armR: .12 + Math.sin(G.time * 1.7 + person.phase) * .06,
+      armL: .12, stance: .1, z: hop,
+    }, person.palette, dynamicAdd);
+  }
+  drawTram();
+  const windT = STILL ? 0 : Math.floor(G.time * WIND_FPS) / WIND_FPS;
+  drawLeaves(windT);
+  flushShadows();
+  applyShadows(bakedZ);
+  shadeEdges();
+  ctx.putImageData(image, 0, 0);
+}
+
+/* ---------- input ---------- */
+function press() {
+  ensureAudio();
+  if (G.phase === 'over' && G.timer > .5) return resetGame();
+  if (G.phase === 'ready' || G.phase === 'run') {
+    if (!G.holding && G.phase === 'ready') { sound('ding'); setTimeout(() => sound('ding'), 180); }
+    G.holding = true;
+  }
+}
+function release() { G.holding = false; }
+canvas.addEventListener('pointerdown', e => {
+  canvas.focus({ preventScroll: true });
+  canvas.setPointerCapture(e.pointerId);
+  press();
+});
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(); }
+});
+canvas.addEventListener('keyup', e => {
+  if (e.key === ' ' || e.key === 'Enter') release();
+});
+
+/* ---------- sound ---------- */
+let audio = null, muted = false;
+function ensureAudio() {
+  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) audio = new AC();
+}
+function sound(kind) {
+  if (!audio || muted) return;
+  const now = audio.currentTime, gain = audio.createGain(), osc = audio.createOscillator();
+  // the tram bell: a bright struck tone with a fast decay
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(1568, now);
+  osc.frequency.exponentialRampToValueAtTime(1175, now + .28);
+  gain.gain.setValueAtTime(.12, now);
+  gain.gain.exponentialRampToValueAtTime(.0005, now + .3);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(now); osc.stop(now + .32);
+}
+const muteButton = document.getElementById('mute');
+muteButton.addEventListener('click', () => {
+  muted = !muted;
+  muteButton.textContent = muted ? 'sound off' : 'sound on';
+  muteButton.setAttribute('aria-pressed', String(muted));
+});
+
+/* ---------- boot ---------- */
+addEventListener('resize', fit);
+fit();
+bake();
+resetGame();
+let last = performance.now();
+function frame(now) {
+  update(Math.min(.04, (now - last) / 1000));
+  last = now;
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__dingding = { G, step(dt, skipDraw) { update(dt); if (!skipDraw) draw(); } };
+</script>
+</body>
+</html>
